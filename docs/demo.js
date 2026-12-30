@@ -290,15 +290,23 @@ if(require.main===module){const m=require('./model');m.reset();console.log(JSON.
 }
 const sim=require('./model'),planner=require('./planner'),compare=require('./compare')
 let pipes={}
-async function infer(kind,input){
- const {pipeline,env}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js')
- env.allowLocalModels=false
- env.backends.onnx.wasm.numThreads=1
- const speech=kind==='speech'
- const pipe=await (pipes[kind]??=pipeline(speech?'automatic-speech-recognition':'text-generation',speech?'Xenova/whisper-small':'onnx-community/Qwen2.5-0.5B-Instruct',{dtype:speech?'q8':'q4',device:'wasm',progress_callback:e=>{if(e.status==='progress'&&e.total>10000000)document.getElementById('notice').textContent='Loading '+e.file.split('/').pop()+' · '+Math.round(e.progress)+'%'}}).catch(err=>{delete pipes[kind];throw Error('Model download failed. Check your connection and retry. Text mode remains available.')}))
- if(speech)return (await pipe(input,{language:'hi',task:'transcribe',max_new_tokens:100})).text.trim()
- const response=await pipe([{role:'system',content:'You summarize incident reports.'},{role:'user',content:"Rewrite in one short sentence. Do not add any facts. "+input}],{do_sample:false,max_new_tokens:85,repetition_penalty:1.12})
- return response[0].generated_text.at(-1).content.trim()
+function infer(kind,input){
+ return new Promise((resolve,reject)=>{
+  const worker=pipes[kind]??=new Worker('./ai-worker.js',{type:'module'})
+  let timeout
+  const fail=()=>{
+   clearTimeout(timeout);worker.terminate();delete pipes[kind]
+   reject(Error('AI interrupted. Check the connection and retry. Text mode is available.'))
+  }
+  const arm=()=>{clearTimeout(timeout);timeout=setTimeout(fail,180000)}
+  worker.onerror=fail
+  worker.onmessage=({data})=>{
+   if(data.message){arm();document.getElementById('notice').textContent=data.message;return}
+   if(data.failure)return fail()
+   clearTimeout(timeout);resolve(data.result)
+  }
+  arm();worker.postMessage({kind,input})
+ })
 }
 
 const init=async()=>{

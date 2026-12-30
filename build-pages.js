@@ -8,11 +8,8 @@ out('.nojekyll','')
 let src=read('server.js')
 let backend=src.slice(src.indexOf('db.exec('),src.indexOf('http.createServer')).replace("PRAGMA journal_mode=WAL;","").replace("setInterval(()=>{transact","setInterval(()=>{transact").replace("advance()})},1000)","advance()});persist()},1000)")
 let modules=['planner','model','agent','compare'].map(name=>'factories["./'+name+'"]=function(module){\n'+read(name+'.js')+'\n}').join('\n')
-let infer=read('inference.js')
-infer=infer.slice(infer.indexOf('let pipes'),infer.indexOf('module.exports')).replace("'@huggingface/transformers'","'https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.8.1/dist/transformers.min.js'").replace(/ env.allowRemoteModels=false[\s\S]+?const speech/,` env.allowLocalModels=false
- env.backends.onnx.wasm.numThreads=1
- const speech`).replace("device:'cpu',session_options:{intraOpNumThreads:3}","device:'wasm',progress_callback:e=>{if(e.status==='progress'&&e.total>10000000)document.getElementById('notice').textContent='Loading '+e.file.split('/').pop()+' · '+Math.round(e.progress)+'%'}")
-infer=infer.replace("}}))\n if(speech)","}}).catch(err=>{delete pipes[kind];throw Error('Model download failed. Check your connection and retry. Text mode remains available.')}))\n if(speech)")
+const infer=read('browser-ai.js')
+out('ai-worker.js',read('ai-worker.js'))
 let features=read('features.js')
 out('demo.js',`(()=>{
 const factories={},cache={}
@@ -54,6 +51,6 @@ window.demoFetch=async(...args)=>{try{return await (await ready)(...args)}catch(
 })()`)
 out('ui.js',read('ui.js').replace("fetch('/api'","demoFetch('/api'").replace('Connection unavailable · Start server.js and reopen http://127.0.0.1:8743/','Demo unavailable. Enable browser storage and reload.'))
 for(let role of ['index','partner','technician','driver','lab']){
- let page=read(role==='index'?'index.html':'portal.html').replace('src="/ui.js"','src="./ui.js"').replaceAll('href="/','href="./').replace(/href="\.\/(partner|driver|lab|technician)"/g,'href="./$1.html"').replace('location.pathname.slice(1)',JSON.stringify(role)).replace('await fetch(url','await demoFetch(url').replace('<script>','<script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>').replace('<main>','<main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p>').replace('30 seconds maximum','First use downloads ~260 MB. Allow up to 30 seconds of speech').replace('Draft handover with Qwen','Draft with Qwen · ~760 MB first use').replace("localStorage.tripId","sessionStorage.tripId").replaceAll('localStorage.tripId','sessionStorage.tripId')
+ let page=read(role==='index'?'index.html':'portal.html').replace('src="/ui.js"','src="./ui.js"').replaceAll('href="/','href="./').replace(/href="\.\/(partner|driver|lab|technician)"/g,'href="./$1.html"').replace('location.pathname.slice(1)',JSON.stringify(role)).replace('await fetch(url','await demoFetch(url').replace('<script>','<script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>').replace('<main>','<main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p>').replace('30 seconds maximum','First use downloads ~260 MB. Keep this tab open. Record up to 28 seconds or upload up to 30 seconds').replace('Draft handover with Qwen','Draft with Qwen · ~760 MB first use').replace("localStorage.tripId","sessionStorage.tripId").replaceAll('localStorage.tripId','sessionStorage.tripId')
  out(role+'.html',page)
 }

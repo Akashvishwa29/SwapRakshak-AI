@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SwapRakshak | Field tools</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SwapRakshak | Field tools</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#122842;font:16px/1.5 system-ui}header{background:#102137;padding:16px;color:#62ecc7}main,nav{max-width:700px;margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}main{padding:18px}a{color:white}section{padding:18px;background:white;border-radius:14px;margin:14px 0}h1,h2,p{margin:6px 0 12px}h1{font-size:27px}h2{font-size:19px}p,small{color:#506482}button,input,select,textarea{border:1px solid #c2d1df;background:white;padding:12px;border-radius:9px;color:inherit;font:inherit;width:100%;margin:5px 0}button{background:#205cd7;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.55}textarea{min-height:106px}#notice{position:sticky;top:0;background:#fff3c8;color:#653a00;padding:10px;border-radius:8px}#notice:empty{display:none}strong{color:#02735c}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid #dbe2ed}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.row>*{flex:1;min-width:110px}
 </style>
@@ -6,7 +6,7 @@
 <script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>
 const $=k=>document.getElementById(k),role="partner",names='Rohini|Pitampura|Narela|Burari|Shahdara|Ghaziabad|Punjabi Bagh|Karol Bagh|Civil Lines|Laxmi Nagar|Indirapuram|Dwarka|Janakpuri|Connaught Place|Nizamuddin|Noida 62|Palam|Vasant Kunj|Saket|Okhla|Noida 18|Gurugram|Sohna Road|Badarpur|Faridabad'.split('|')
 const key=i=>'BS-'+String(i+1).padStart(3,'0')+' · '+names[i],esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let d,c,i=13,revision=0,recording,timer
+let d,c,i=13,revision=0,recording,timer,pending=false,lastClip=null
 const ticket=sessionStorage.tripId|| (sessionStorage.tripId=crypto.randomUUID())
 $('title').textContent={partner:'Partner support',technician:'Repair desk',driver:'Find a swap',lab:'Strategy comparison'}[role]
 names.forEach((_,x)=>$('station').add(new Option(key(x),x)));$('station').value=i
@@ -25,12 +25,12 @@ async function refresh(){
  let trip=d.flow.trips.find(x=>x.ticket===ticket)
  $('live').innerHTML='<strong>'+esc(s.hold?'Safety hold':s.fault||'No active fault')+'</strong><p>'+(s.fault==='Network loss'?'Readings unavailable':s.ready+' ready · '+s.queue+' waiting')+'</p>'+(c?'INC-'+c.id+' · '+c.stage+' · '+(c.tech||'Unassigned')+'<p>'+esc(c.summary)+'</p>':'')+(role==='partner'||role==='technician'?'<p>'+esc(a?.advice||'')+'</p>':'')+(role==='driver'&&trip?'<b>Reserved at '+key(trip.to)+' · '+Math.ceil((trip.due-d.elapsed)/60)+' min</b>':'')
  if(role==='technician'){
- for(let op of ['escalate','start','clear','reportFix','summary'])$(op).disabled=!c||!({escalate:!c.tech,start:['Assigned','Reopened'].includes(c.stage),clear:c.stage==='Repairing'&&s.fault,reportFix:c.stage==='Repairing',summary:true}[op])
+ for(let op of ['escalate','start','clear','reportFix','summary'])$(op).disabled=!c||!({escalate:!c.tech,start:['Assigned','Reopened'].includes(c.stage),clear:c.stage==='Repairing'&&s.fault,reportFix:c.stage==='Repairing',summary:!pending}[op])
  $('jobs').innerHTML=open.map(x=>'<button onclick="pick('+x.station+')">'+key(x.station)+' · '+(x.tech||'Open')+'</button>').join('')
  $('history').innerHTML=d.history.filter(h=>h.incident===(c||d.incidents.find(x=>x.station===i))?.id).slice(0,6).map(h=>'<p><b>'+h.stage+'</b> '+esc(h.note)+'</p>').join('')
  }
 }
-function pick(v){$('form').inert=true;i=+v;$('station').value=i;c=null;$('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
+function pick(v){if(pending||recording?.state==='recording')return;lastClip=null;if($('retry'))$('retry').hidden=true;$('form').inert=true;i=+v;$('station').value=i;c=null;$('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
 $('station').onchange=e=>pick(e.target.value)
 async function send(op,params={}){
  const target=i
@@ -39,29 +39,54 @@ async function send(op,params={}){
 }
 const bind=(id,fn)=>$(id).onclick=async()=>{try{tell('');await fn()}catch(e){tell(e.message)}}
 if(role==='partner'){
- $('form').innerHTML='<h2>Report a problem</h2><button id="mic">Record Hindi · बोलकर बताएं</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · First use downloads ~260 MB. Allow up to 30 seconds of speech. Check the text before sending.</p><textarea id="text" aria-label="Complaint" placeholder="चार्जर काम नहीं कर रहा है"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
+ $('form').innerHTML='<h2>Report a problem</h2><button id="mic">Record Hindi · बोलकर बताएं</button><button hidden id="retry">Retry last recording</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · First use downloads ~260 MB. Keep this tab open. Record up to 28 seconds or upload up to 30 seconds. Check the text before sending.</p><textarea id="text" aria-label="Complaint" placeholder="चार्जर काम नहीं कर रहा है"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
+ function lock(b){
+ pending=b
+ for(const id of ['station','audio','mic','submit','retry'])$(id).disabled=b
+ }
+ async function transcribe(blob){
+ if(pending)return
+ lastClip=blob;$('retry').hidden=true;lock(true)
+ try{await decode(blob);lastClip=null}
+ catch(e){$('retry').hidden=false;tell(e.message||'Could not read this recording. Try a WAV file.')}
+ finally{lock(false)}
+ }
+ bind('retry',()=>transcribe(lastClip))
  async function decode(blob){
- const target=i;let ctx=new AudioContext({sampleRate:16000})
+ const target=i;let ctx=new AudioContext()
  try{tell('Transcribing locally…');let a=await ctx.decodeAudioData(await blob.arrayBuffer());if(a.duration>30)throw Error('Maximum recording length is 30 seconds.')
  let audio=await new OfflineAudioContext(1,Math.ceil(a.duration*16000),16000),source=audio.createBufferSource();source.buffer=a;source.connect(audio.destination);source.start()
  let result=await request('/speech',(await audio.startRendering()).getChannelData(0))
- if(target===i){$('text').value=result.text;tell('Review the transcript before sending.')}
+ if(target===i){if(!$('text').value)$('text').value=result.text;else $('text').value=$('text').value.trim()+' '+result.text;tell('Review the transcript before sending.')}
  }finally{await ctx.close()}
  }
- $('audio').onchange=e=>{if(e.target.files[0])decode(e.target.files[0]).catch(e=>tell(e.message))}
+ $('audio').onchange=e=>{const file=e.target.files[0];e.target.value='';if(file)transcribe(file)}
  bind('mic',async()=>{
  if(recording?.state==='recording'){recording.stop();return}
- const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)throw Error('Microphone unavailable. Upload a recording or type your report.')
+ let stream
+ lock(true)
+ try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ catch{throw Error('Microphone unavailable. Allow microphone access, upload audio or type the report.')}
+ finally{lock(false)}
  try{recording=new MediaRecorder(stream)}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
  const chunks=[];recording.ondataavailable=e=>chunks.push(e.data)
- recording.onstop=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());$('station').disabled=false;$('mic').textContent='Record Hindi';decode(new Blob(chunks,{type:recording.mimeType})).catch(e=>tell(e.message))}
- recording.start();$('station').disabled=true;$('mic').textContent='Stop recording';timer=setTimeout(()=>recording.stop(),28000)
+ recording.onstop=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());$('station').disabled=false;$('mic').textContent='Record Hindi';transcribe(new Blob(chunks,{type:recording.mimeType}))}
+ try{recording.start()}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
+ $('station').disabled=$('audio').disabled=$('retry').disabled=$('submit').disabled=true;$('mic').textContent='Stop recording';timer=setTimeout(()=>recording.stop(),28000)
  })
- bind('submit',async()=>{await send('report',{note:$('text').value,priority:$('priority').value});$('text').value=''})
+ bind('submit',async()=>{lastClip=null;$('retry').hidden=true;await send('report',{note:$('text').value,priority:$('priority').value});$('text').value=''})
 }
 if(role==='technician'){
  $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Draft with Qwen · ~760 MB first use</button><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
- bind('summary',async()=>{let target=i;tell('Generating on this computer…');let r=await request('/summary',{i});if(target===i){$('draft').value=r.text;tell('AI draft · Verify every detail. For handover only.')}})
+ bind('summary',async()=>{let target=i,caseId=c?.id
+ pending=true;$('summary').disabled=$('station').disabled=true
+ $('draft').value=''
+ try{
+ tell('Generating on this computer…');let r=await request('/summary',{i})
+ if(target===i&&caseId===c?.id){$('draft').value=r.text;tell('AI draft · Readings at request time. Review before use.')}
+ else tell('Case changed. Generate a new handover.')
+ }finally{pending=false;$('station').disabled=false;$('summary').disabled=!c}})
  for(let op of ['escalate','start','clear','reportFix'])bind(op,()=>send(op,{note:$('notes').value}))
 }
 if(role==='driver'){

@@ -53,3 +53,11 @@ Partner accepts microphone input and audio files up to 30 seconds. Local Whisper
 Models downloaded separately from [Whisper Small ONNX](https://huggingface.co/Xenova/whisper-small) and [Qwen 2.5 0.5B Instruct ONNX](https://huggingface.co/onnx-community/Qwen2.5-0.5B-Instruct). Third-party licenses apply. No weights ship in the source archive.
 
 Run `node feature-test.js` for portal API checks. To exercise the models too, pass a path to a 16 kHz mono float32 little-endian Hindi speech file as its first argument. The suite uses an in-memory database. 
+
+### Browser AI reliability
+
+Use the public Partner portal in an up-to-date desktop Chrome window. Allow microphone access or upload a short Hindi WAV. First use downloads approximately 260 MB for Whisper Small and 760 MB for Qwen on the Technician page, plus the inference runtime. Leave the tab open for the first run. Processing takes place in a dedicated browser worker.
+
+The browser stores versioned model parts in Cache Storage when available. A dropped transfer retries automatically with backoff and HTTP byte ranges. A reload can reuse completed 8 MiB blocks, subject to storage quota and browser eviction. The recording itself is held only in memory. Use Retry last recording after an error without leaving the page, or reselect the file after a reload. Browser restrictions, device memory and network access to Hugging Face and jsDelivr can affect availability. Text intake and manually entered service notes remain available.
+
+Run `node download-test.js` for interrupted transfer and cache replay tests. Run `node build-pages.js` after editing the worker or portal. For a fresh browser smoke test use synthetic speech and check that the editable Hindi transcript precedes submission and generated handovers show simulator readings separately.
