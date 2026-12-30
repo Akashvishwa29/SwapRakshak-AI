@@ -504,7 +504,7 @@ return async(url,opts={})=>{
  const trustworthy=draft.length<260&&!/[0-9]|resolved|closed|fixed|reset|guarantee|replace|disconnect|reconnect|voltage|shutdown/i.test(draft)&&(draft.toLowerCase().includes(issue.toLowerCase())||(issue==='Network loss'&&/network outage/i.test(draft)))
  text=(trustworthy?'Qwen draft · '+draft:'Template · '+issue+'. Review the current incident record.')+'\n\nSimulator readings · '+facts
  }
- res.end(JSON.stringify({text}))
+ return res.end(JSON.stringify({text}))
  }finally{busy=false}
 }
 }
