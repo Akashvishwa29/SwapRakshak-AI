@@ -295,7 +295,7 @@ async function infer(kind,input){
  env.allowLocalModels=false
  env.backends.onnx.wasm.numThreads=1
  const speech=kind==='speech'
- const pipe=await (pipes[kind]??=pipeline(speech?'automatic-speech-recognition':'text-generation',speech?'Xenova/whisper-small':'onnx-community/Qwen2.5-0.5B-Instruct',{dtype:speech?'q8':'q4',device:'wasm',progress_callback:e=>{if(e.status==='progress'&&e.total>10000000)document.getElementById('notice').textContent='Loading '+e.file.split('/').pop()+' · '+Math.round(e.progress)+'%'}}))
+ const pipe=await (pipes[kind]??=pipeline(speech?'automatic-speech-recognition':'text-generation',speech?'Xenova/whisper-small':'onnx-community/Qwen2.5-0.5B-Instruct',{dtype:speech?'q8':'q4',device:'wasm',progress_callback:e=>{if(e.status==='progress'&&e.total>10000000)document.getElementById('notice').textContent='Loading '+e.file.split('/').pop()+' · '+Math.round(e.progress)+'%'}}).catch(err=>{delete pipes[kind];throw Error('Model download failed. Check your connection and retry. Text mode remains available.')}))
  if(speech)return (await pipe(input,{language:'hi',task:'transcribe',max_new_tokens:100})).text.trim()
  const response=await pipe([{role:'system',content:'You summarize incident reports.'},{role:'user',content:"Rewrite in one short sentence. Do not add any facts. "+input}],{do_sample:false,max_new_tokens:85,repetition_penalty:1.12})
  return response[0].generated_text.at(-1).content.trim()

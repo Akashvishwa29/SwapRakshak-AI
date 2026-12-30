@@ -26,7 +26,7 @@ a{color:#154cab;text-decoration:none;font-weight:600;padding:9px 11px;background
 <div class="planbox"><h2>Drivers in transit</h2><p>Reserved capacity · dashed routes on map</p><div class="routes" id="trips"></div></div>
 </div>
 <details><summary>How the simulator plans routes</summary><p>Drivers accept automatically in this simulation. Destinations must be fault-free and within 10 simulated km. The planner protects two batteries after expected arrivals over 20 minutes and caps combined queue and reservations at eight. If a destination fails, its inbound group returns to the dispatch queue. Forecasts use expected arrivals and scheduled charge completions. Distances are schematic.</p></details>
-<hr><div class="row"><h2>Technician allocation</h2><button class="primary" id="dispatchAll">Apply dispatch plan</button></div>
+<hr><div class="row"><h2>Technician allocation</h2><button class="primary" id="dispatchAll" disabled>Apply dispatch plan</button></div>
 <p id="dispatchInfo"></p><div id="proposals" class="routes"></div>
 </section><section class="pad" id="desk"></section><br>
 <section id="assistant" class="pad" hidden>

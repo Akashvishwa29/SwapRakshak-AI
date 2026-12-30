@@ -2,7 +2,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#122842;font:16px/1.5 system-ui}header{background:#102137;padding:16px;color:#62ecc7}main,nav{max-width:700px;margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}main{padding:18px}a{color:white}section{padding:18px;background:white;border-radius:14px;margin:14px 0}h1,h2,p{margin:6px 0 12px}h1{font-size:27px}h2{font-size:19px}p,small{color:#506482}button,input,select,textarea{border:1px solid #c2d1df;background:white;padding:12px;border-radius:9px;color:inherit;font:inherit;width:100%;margin:5px 0}button{background:#205cd7;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.55}textarea{min-height:106px}#notice{position:sticky;top:0;background:#fff3c8;color:#653a00;padding:10px;border-radius:8px}#notice:empty{display:none}strong{color:#02735c}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid #dbe2ed}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.row>*{flex:1;min-width:110px}
 </style>
-<header><nav><b>SwapRakshak AI</b><a href="./">Operations</a></nav></header><main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><small>LOCAL SIMULATION</small><h1 id="title"></h1><label for="station">Station</label><select id="station"></select><div role="status" id="notice"></div><section id="live"></section><section id="form"></section><section id="result" hidden></section></main>
+<header><nav><b>SwapRakshak AI</b><a href="./">Operations</a></nav></header><main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><small>LOCAL SIMULATION</small><h1 id="title"></h1><label for="station">Station</label><select id="station"></select><div role="status" id="notice"></div><section id="live">Loading station…</section><section id="form" inert></section><section id="result" hidden></section></main>
 <script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>
 const $=k=>document.getElementById(k),role="driver",names='Rohini|Pitampura|Narela|Burari|Shahdara|Ghaziabad|Punjabi Bagh|Karol Bagh|Civil Lines|Laxmi Nagar|Indirapuram|Dwarka|Janakpuri|Connaught Place|Nizamuddin|Noida 62|Palam|Vasant Kunj|Saket|Okhla|Noida 18|Gurugram|Sohna Road|Badarpur|Faridabad'.split('|')
 const key=i=>'BS-'+String(i+1).padStart(3,'0')+' · '+names[i],esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -18,7 +18,7 @@ async function request(url,body){
 function show(html){$('result').hidden=false;$('result').innerHTML=html}
 async function refresh(){
  let rev=++revision,x=await request('/api');if(rev!==revision)return
- d=x;let s=d.stations[i]
+ d=x;$('form').inert=false;let s=d.stations[i]
  let open=d.incidents.filter(x=>!['Closed','Archived'].includes(x.stage))
  c=open.find(x=>x.station===i)
  let a=d.agents.find(x=>x.id===c?.id)
@@ -30,7 +30,7 @@ async function refresh(){
  $('history').innerHTML=d.history.filter(h=>h.incident===(c||d.incidents.find(x=>x.station===i))?.id).slice(0,6).map(h=>'<p><b>'+h.stage+'</b> '+esc(h.note)+'</p>').join('')
  }
 }
-function pick(v){i=+v;$('station').value=i;c=null;$('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
+function pick(v){$('form').inert=true;i=+v;$('station').value=i;c=null;$('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
 $('station').onchange=e=>pick(e.target.value)
 async function send(op,params={}){
  const target=i
@@ -60,7 +60,7 @@ if(role==='partner'){
  bind('submit',async()=>{await send('report',{note:$('text').value,priority:$('priority').value});$('text').value=''})
 }
 if(role==='technician'){
- $('form').innerHTML='<h2>Work order</h2><button id="summary">Draft with Qwen · ~760 MB first use</button><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
+ $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Draft with Qwen · ~760 MB first use</button><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
  bind('summary',async()=>{let target=i;tell('Generating on this computer…');let r=await request('/summary',{i});if(target===i){$('draft').value=r.text;tell('AI draft · Verify every detail. For handover only.')}})
  for(let op of ['escalate','start','clear','reportFix'])bind(op,()=>send(op,{note:$('notes').value}))
 }
