@@ -1,0 +1,26 @@
+[
+  {
+    "mode": "Wait",
+    "served": 0,
+    "waiting": 24,
+    "minutes": 720,
+    "peak": 0,
+    "km": 0
+  },
+  {
+    "mode": "Nearest",
+    "served": 18,
+    "waiting": 6,
+    "minutes": 504,
+    "peak": 24,
+    "km": 141.6
+  },
+  {
+    "mode": "Capacity-aware",
+    "served": 24,
+    "waiting": 0,
+    "minutes": 391.5,
+    "peak": 7,
+    "km": 180
+  }
+]

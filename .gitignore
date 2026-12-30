@@ -1,0 +1,8 @@
+node_modules/
+models/
+*.sqlite*
+.env*
+.DS_Store
+*.raw
+SUBMISSION.md
+model-install.sh

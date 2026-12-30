@@ -1,0 +1,90 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>SwapRakshak • Network simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6fa;color:#16273e;font:14px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}header,.row,nav,.flex{display:flex;align-items:center;gap:12px}header{background:#102137;color:white;padding:17px 4%}header b{font-size:20px;letter-spacing:-.6px}header span{color:#aebed1}svg{vertical-align:middle}main{width:92%;max-width:1450px;margin:26px auto}.row,header,nav{justify-content:space-between}.row,nav{flex-wrap:wrap}h1,h2,p{margin:0}h1{font-size:27px;letter-spacing:-.8px}h2{font-size:16px}p,small,label{color:#62738a;font-size:13px;line-height:1.6}input,button,select{cursor:pointer;font:inherit;font-weight:550;background:white;color:inherit;border:1px solid #d6dfe9;border-radius:8px;padding:10px 13px}button:hover,select:hover{border-color:#3383ec}button:disabled{opacity:.45;cursor:default}.primary{background:#205cd7;color:white;border-color:#205cd7}section,article{background:white;border:1px solid #dfe6ef;border-radius:14px;overflow:hidden;box-shadow:0 2px 4px #10213704}.stats,.grid,.slots{display:grid;gap:16px;margin:20px 0}.stats{grid-template-columns:repeat(5,1fr)}article{padding:17px 20px}article strong{display:block;font-size:29px;margin-top:6px;font-variant-numeric:tabular-nums}article small:before,.dot:before{content:'';display:inline-block;width:8px;height:8px;background:var(--c);border-radius:50%;margin-right:7px}.grid{grid-template-columns:1.85fr 1fr}.pad{padding:19px 21px}.map{position:relative;background:#10253c;height:406px;overflow:hidden}.map svg{width:100%;height:100%}.pin{position:absolute;transform:translate(-50%,-50%);background:var(--c);border:2px solid #fff;width:15px;height:15px;padding:0;border-radius:50%;box-shadow:0 0 0 5px color-mix(in srgb,var(--c) 21%,transparent);z-index:1}.pin:hover,.pin.active{outline:2px solid white;outline-offset:5px;z-index:3}.pin i{position:absolute;bottom:24px;left:50%;transform:translateX(-50%);background:#fff;color:#132642;border-radius:5px;padding:5px 9px;font:600 12px sans-serif;white-space:nowrap;display:none}.pin:hover i,.pin.active i{display:block}.legend{display:flex;gap:16px;font-size:12px;flex-wrap:wrap}.badge{background:#203851;color:#67f5c9;padding:6px 11px;border-radius:20px;font-size:12px}.slots{grid-template-columns:repeat(4,1fr);gap:7px;margin:9px 0 16px}.slot{padding:9px 0;text-align:center;font-size:12px;font-weight:600;border-radius:6px;background:#e5f8f2;color:#08785e}.bad{color:#b73742;background:#ffe9e9}.meter{height:7px;border-radius:9px;background:#e9eef6;margin:9px 0 17px;overflow:hidden}.meter div{background:#3374ed;height:100%}hr{border:0;border-top:1px solid #e3e9f0;margin:17px 0}aside select,aside button{width:100%;margin-top:7px}aside .flex{gap:7px}.event{display:grid;grid-template-columns:92px 125px 1fr;gap:8px;padding:12px 0;border-top:1px solid #edf0f5;font-size:13px}.event time{color:#687990;font-variant-numeric:tabular-nums}#events{max-height:240px;overflow:auto}#clock{font-variant-numeric:tabular-nums}#notice{color:#305888;margin-top:6px}details{margin:18px 0}summary{cursor:pointer;font-weight:600}#directory{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:6px;margin-top:12px}#directory button{text-align:left;font-size:12px}
+@media(max-width:960px){.grid{grid-template-columns:1fr}.stats{grid-template-columns:repeat(3,1fr)}.map{height:360px}}@media(max-width:600px){.stats{grid-template-columns:1fr 1fr;gap:7px}article{padding:10px}.map{height:320px}.pad{padding:14px}.event{grid-template-columns:70px 1fr}.event span{grid-column:1/-1}header span.sub{display:none}.legend{gap:9px}.pin{width:12px;height:12px}nav .flex{gap:5px;flex-wrap:wrap}input,button,select{padding:9px}}
+
+#planner{margin-bottom:18px}.pair{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:16px}
+.planbox{background:#f5f8fc;border:1px solid #e5eaf4;border-radius:10px;padding:16px;min-width:0}
+.big{font-size:25px;display:block;margin:8px 0}.strip{display:flex;gap:20px;flex-wrap:wrap;margin:16px 0}.strip b{display:block;font-size:21px}
+.routes{max-height:176px;overflow:auto}.routes .row{font-size:13px;border-top:1px solid #dde5f0;padding:9px 0}
+#map .routeoverlay{position:absolute;inset:0;pointer-events:none}
+.routeoverlay path{stroke:#64f8ee;stroke-width:2.5;stroke-dasharray:6 4;animation:travel 1.2s linear infinite;fill:none}
+@keyframes travel{to{stroke-dashoffset:-20}}@media(max-width:780px){.pair{grid-template-columns:1fr}}
+a{color:#154cab;text-decoration:none;font-weight:600;padding:9px 11px;background:white;border-radius:8px}</style>
+<header><div class="flex"><svg width="32" height="34" viewBox="0 0 32 34"><path fill="#5af0be" d="M16 0L31 6V16Q30 27 16 34Q2 27 1 16V6Z"/><path fill="#102137" d="M18 4L8 19H15L13 29L24 13H17Z"/></svg><b>SwapRakshak</b><span class="sub"> / Operations</span></div><span class="badge" id="live"></span></header>
+<main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><div class="row" style="margin-bottom:20px;justify-content:flex-start"><a href="./partner.html">Partner & Hindi voice</a><a href="./technician.html">Technician</a><a href="./driver.html">Driver</a><a href="./lab.html">Strategy lab</a></div><div id="connection">Connecting to local database…</div><nav><div><h1>Network overview</h1><p>Delhi NCR · 25 virtual stations · Local simulation</p></div><div class="flex"><b id="clock"></b><select id="speed" aria-label="Simulation speed"><option>1×</option><option>5×</option><option selected>10×</option><option>60×</option></select><button id="pause">Ⅱ Pause</button><button id="reset">↺ Reset</button></div></nav>
+<div class="stats" id="stats"></div>
+<div class="grid"><section><div class="row pad"><h2>Station network</h2><div class="legend" id="legend"></div></div><div class="map" id="map"></div><div class="row pad"><small>Illustrative map · Select a station to inspect</small><b id="swaps"></b></div></section>
+<section class="pad"><aside><div class="row"><h2>Station inspector</h2><b id="status"></b></div><select id="station" aria-label="Station"></select><hr><div class="row"><label>Chargers online</label><b id="count"></b></div><div class="slots" id="slots"></div><div class="row"><label>Ready batteries</label><b id="ready"></b></div><div class="meter"><div id="fill"></div></div><div class="row"><label>Charging <b id="charging"></b></label><label>Drivers waiting <b id="queue"></b></label></div><hr>
+<h2>Fault simulator</h2><select id="fault" aria-label="Fault type"><option>Charger failure</option><option>Power outage</option><option>Network loss</option><option>Demand surge</option><option>Battery shortage</option></select>
+<div class="flex"><button class="primary" id="inject">Inject fault</button><button id="fix">Clear fault</button></div><p id="notice" role="status"></p></aside></section></div>
+<section class="pad" id="planner">
+<div class="row"><h2>Network response</h2><div class="flex"><button id="auto"></button><button id="route" class="primary">Redistribute now</button></div></div>
+<div id="metrics" class="strip"></div>
+<div class="pair">
+<div class="planbox"><h2 id="stockTitle"></h2><b class="big" id="estimate"></b><p id="stockInfo"></p><hr><h2>Network watch · next 60 min</h2><div class="routes" id="risks"></div></div>
+<div class="planbox"><h2>Drivers in transit</h2><p>Reserved capacity · dashed routes on map</p><div class="routes" id="trips"></div></div>
+</div>
+<details><summary>How the simulator plans routes</summary><p>Drivers accept automatically in this simulation. Destinations must be fault-free and within 10 simulated km. The planner protects two batteries after expected arrivals over 20 minutes and caps combined queue and reservations at eight. If a destination fails, its inbound group returns to the dispatch queue. Forecasts use expected arrivals and scheduled charge completions. Distances are schematic.</p></details>
+<hr><div class="row"><h2>Technician allocation</h2><button class="primary" id="dispatchAll">Apply dispatch plan</button></div>
+<p id="dispatchInfo"></p><div id="proposals" class="routes"></div>
+</section><section class="pad" id="desk"></section><br>
+<section id="assistant" class="pad" hidden>
+<div class="row"><h2>Recovery assistant</h2><span class="badge" id="agentPhase"></span></div>
+<p>Offline · Hindi, Hinglish & English · Example-based classifier + rules</p>
+<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,350px),1fr))">
+<div style="background:#eff6ff;border-radius:12px;padding:16px">
+<p id="summary"></p><h2 style="margin:12px 0" id="diagnosis"></h2>
+<p id="observed"></p><hr><strong>Suggested next step</strong>
+<p style="margin:10px 0;color:#173963" id="guide"></p>
+<div id="confirmSym"><select id="symptom" aria-label="Actual symptom"><option>Network loss</option><option>Power outage</option><option>Charger failure</option><option>Battery shortage</option><option>Demand surge</option></select> <button id="clarify">Confirm symptom</button><br><br></div>
+<div id="safety"><input id="review" maxlength="500" placeholder="Simulated review notes"> <button id="release">Record demo clearance</button></div>
+<button id="refresh">Recheck signals</button> <button id="escalate" class="primary">Escalate to technician</button></div>
+<div><h2 style="margin-bottom:14px">Live AI action timeline</h2><div id="actions" style="max-height:300px;overflow:auto"></div></div></div></section><br><section class="pad"><div class="row" style="margin-bottom:14px"><h2>Event timeline</h2><select id="filter" aria-label="Event filter"><option>All events</option><option>Selected station</option><option>Faults & repairs</option></select></div><div id="events"></div></section>
+<details><summary>All stations</summary><div id="directory"></div></details><p>Simulation only · All locations, faults and readings are synthetic. Changes persist locally. Reset archives active cases.</p></main>
+<script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>
+if(location.protocol==='file:')location.replace('http://127.0.0.1:8743/')
+
+const $=id=>document.getElementById(id),names='Rohini|Pitampura|Narela|Burari|Shahdara|Ghaziabad|Punjabi Bagh|Karol Bagh|Civil Lines|Laxmi Nagar|Indirapuram|Dwarka|Janakpuri|Connaught Place|Nizamuddin|Noida 62|Palam|Vasant Kunj|Saket|Okhla|Noida 18|Gurugram|Sohna Road|Badarpur|Faridabad'.split('|'),
+positions=[[15,19],[28,25],[35,12],[51,15],[70,20],[89,23],[20,37],[38,36],[52,29],[68,39],[82,36],[10,56],[26,51],[48,47],[59,55],[91,50],[20,68],[36,63],[48,73],[65,68],[80,62],[24,81],[35,90],[66,82],[75,91]],
+colors={Online:'#23c99d',Degraded:'#ffb642',Offline:'#ff586a',Unknown:'#9daec5'},code=i=>'BS-'+String(i+1).padStart(3,'0')
+let seed=17,rand=()=>((seed=seed*16807%2147483647)/2147483647)
+let roads=''
+for(let i=0;i<340;i++){let x=rand()*900,y=rand()*460;roads+='<path d="M'+x+' '+y+'l'+(i%2?'120 -38':'37 111')+'"/>'}
+$('map').innerHTML='<svg viewBox="0 0 900 460" preserveAspectRatio="none" aria-hidden="true"><g fill="#163d40"><path d="M0 240L104 270L170 460H0Z M374 300L449 278L515 454L389 425Z M650 0L780 0L680 110Z"/></g><g stroke="#243c50" fill="none">'+roads+'</g><path d="M500 -10Q630 79 559 167T624 332T695 477" fill="none" stroke="#14638a" stroke-width="19"/><g stroke="#40586e" stroke-width="4" fill="none"><ellipse cx="403" cy="210" rx="186" ry="133"/><path d="M0 140L420 215L900 93 M440 0L417 220L218 460 M32 0L425 214L701 460 M0 299L420 215L900 320 M306 460L313 365L600 271L900 128 M0 88L488 108L718 186L900 190 M150 460L206 304L0 211"/></g><g fill="#94acc2" font-size="15" letter-spacing="3"><text x="370" y="189">DELHI</text><text x="90" y="422">GURUGRAM</text><text x="729" y="337">NOIDA</text><text x="721" y="65">GHAZIABAD</text></g></svg>'
+$('legend').innerHTML=Object.keys(colors).map(k=>'<span class="dot" style="--c:'+colors[k]+'">'+k+'</span>').join('')
+let stations,selected,elapsed,events,paused,total
+const time=()=>new Date((elapsed+32400)*1000).toISOString().slice(11,19)
+function log(i,msg,type=false){events.unshift({i,msg,type,t:time()});events.length=Math.min(events.length,500)}
+function select(i){selected=i;$('station').value=i;render()}
+names.forEach((name,i)=>{
+$('station').add(new Option(code(i)+' · '+name,i))
+for(let parent of ['map','directory']){
+let b=document.createElement('button');b.id=parent+i;b.title=name;b.onclick=()=>{select(i);if(parent==='directory')$('station').scrollIntoView({block:'center'})}
+if(parent==='map'){b.className='pin';b.style.left=positions[i][0]+'%';b.style.top=positions[i][1]+'%';b.innerHTML='<i>'+code(i)+'</i>'}
+$(parent).append(b)}
+})
+function capacity(s){return s.fault==='Power outage'?0:s.fault==='Charger failure'?5:8}
+function status(s){return s.hold?'Offline':s.fault==='Network loss'?'Unknown':!capacity(s)?'Offline':s.fault||!s.ready?'Degraded':'Online'}
+function render(){
+let counts={Online:0,Degraded:0,Offline:0,Unknown:0},waiting=0,inventory=0
+for(let s of stations){
+let k=status(s),i=s.i;counts[k]++;waiting+=s.queue;inventory+=s.ready
+let b=$('map'+i);b.style.setProperty('--c',colors[k]);b.classList.toggle('active',i===selected);b.title=names[i]+' · '+k;b.setAttribute('aria-label',b.title)
+let d=$('directory'+i);d.className='dot';d.style.setProperty('--c',colors[k]);d.textContent=code(i)+' '+names[i];d.title=k}
+$('stats').innerHTML=Object.entries({...counts,'Drivers waiting':waiting}).map(([k,v])=>'<article style="--c:'+(colors[k]||'#396df1')+'"><small>'+k+'</small><strong>'+v+'</strong></article>').join('')
+$('clock').textContent=(elapsed>=54000?'D'+(1+Math.floor((elapsed+32400)/86400))+' ':'')+time()
+$('live').textContent=paused?'Ⅱ Paused':'● Live simulation';$('pause').textContent=paused?'▶ Resume':'Ⅱ Pause'
+$('swaps').textContent=total+' swaps · '+inventory+' ready'
+let s=stations[selected],n=capacity(s),lost=status(s)==='Unknown'
+$('status').textContent=status(s);$('status').className='dot';$('status').style.setProperty('--c',colors[status(s)])
+$('count').textContent=lost?'—':n+' / 8'
+$('slots').innerHTML=Array.from({length:8},(_,i)=>'<div class="slot '+(lost||i>=n?'bad':'')+'">C0'+(i+1)+(lost?' ?':i>=n?' ×':' ✓')+'</div>').join('')
+$('ready').textContent=lost?'—':s.ready+' / 20';$('fill').style.width=(lost?0:s.ready*5)+'%'
+$('charging').textContent=lost?'—':Math.min(s.jobs.length,n);$('queue').textContent=s.queue
+$('fix').disabled=!s.fault;$('inject').disabled=!!s.fault
+$('notice').textContent=s.fault?'Active fault · '+s.fault:s.queue&&!s.ready?'Waiting for batteries to recharge.':'No injected fault.'
+let f=$('filter').selectedIndex
+$('events').innerHTML=events.filter(e=>!f||(f===1?e.i===selected:e.type)).slice(0,60).map(e=>'<div class="event"><time>'+e.t+'</time><b>'+code(e.i)+'</b><span>'+e.msg+'</span></div>').join('')||'No matching events yet.'
+}
+</script><script src="./ui.js"></script></html>
