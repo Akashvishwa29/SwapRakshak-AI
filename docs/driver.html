@@ -1,12 +1,13 @@
 <!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>SwapRakshak | Field tools</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#122842;font:16px/1.5 system-ui}header{background:#102137;padding:16px;color:#62ecc7}main,nav{max-width:700px;margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}main{padding:18px}a{color:white}section{padding:18px;background:white;border-radius:14px;margin:14px 0}h1,h2,p{margin:6px 0 12px}h1{font-size:27px}h2{font-size:19px}p,small{color:#506482}button,input,select,textarea{border:1px solid #c2d1df;background:white;padding:12px;border-radius:9px;color:inherit;font:inherit;width:100%;margin:5px 0}button{background:#205cd7;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.55}textarea{min-height:106px}#notice{position:sticky;top:0;background:#fff3c8;color:#653a00;padding:10px;border-radius:8px}#notice:empty{display:none}strong{color:#02735c}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid #dbe2ed}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.row>*{flex:1;min-width:110px}
+*{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#122842;font:16px/1.5 system-ui}header{background:#102137;padding:16px;color:#62ecc7}main,nav{max-width:700px;margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}main{padding:18px}a{color:white}section{padding:18px;background:white;border-radius:14px;margin:14px 0}h1,h2,p{margin:6px 0 12px}h1{font-size:27px}h2{font-size:19px}p,small{color:#506482}button,input,select,textarea{border:1px solid #c2d1df;background:white;padding:12px;border-radius:9px;color:inherit;font:inherit;width:100%;margin:5px 0}button{background:#205cd7;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.55}textarea{min-height:106px}main,section{overflow-wrap:anywhere}summary{cursor:pointer;padding:10px 0}#notice{position:sticky;top:0;background:#fff3c8;color:#653a00;padding:10px;border-radius:8px}#notice:empty{display:none}strong{color:#02735c}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid #dbe2ed}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.row>*{flex:1;min-width:110px}
 </style>
-<header><nav><b>SwapRakshak AI</b><a href="./">Operations</a></nav></header><main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><small>LOCAL SIMULATION</small><h1 id="title"></h1><label for="station">Station</label><select id="station"></select><div role="status" id="notice"></div><section id="live">Loading station…</section><section id="form" inert></section><section id="result" hidden></section></main>
+<header><nav><b>SwapRakshak AI</b><a href="./">Operations</a></nav></header><main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><small>LOCAL SIMULATION</small><h1 id="title"></h1><label for="station">Station</label><select id="station"></select><div role="status" id="notice"></div><button hidden id="resume">Simulation paused · Resume</button><section id="live">Loading station…</section><section id="form" inert></section><section id="result" hidden></section></main>
 <script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>
 const $=k=>document.getElementById(k),role="driver",names='Rohini|Pitampura|Narela|Burari|Shahdara|Ghaziabad|Punjabi Bagh|Karol Bagh|Civil Lines|Laxmi Nagar|Indirapuram|Dwarka|Janakpuri|Connaught Place|Nizamuddin|Noida 62|Palam|Vasant Kunj|Saket|Okhla|Noida 18|Gurugram|Sohna Road|Badarpur|Faridabad'.split('|')
 const key=i=>'BS-'+String(i+1).padStart(3,'0')+' · '+names[i],esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let d,c,i=13,revision=0,recording,timer,pending=false,lastClip=null
+let draftState,generated,booking=false
+let d,c,i=Number(sessionStorage.swapStation??13),revision=0,recording,timer,pending=false,lastClip=null
 const ticket=sessionStorage.tripId|| (sessionStorage.tripId=crypto.randomUUID())
 $('title').textContent={partner:'Partner support',technician:'Repair desk',driver:'Find a swap',lab:'Strategy comparison'}[role]
 names.forEach((_,x)=>$('station').add(new Option(key(x),x)));$('station').value=i
@@ -22,15 +23,32 @@ async function refresh(){
  let open=d.incidents.filter(x=>!['Closed','Archived'].includes(x.stage))
  c=open.find(x=>x.station===i)
  let a=d.agents.find(x=>x.id===c?.id)
+ $('resume').hidden=!d.paused
  let trip=d.flow.trips.find(x=>x.ticket===ticket)
+ if(role==='driver'){
+  $('find').disabled=booking||!!trip
+  if(trip)$('result').hidden=true
+ }
  $('live').innerHTML='<strong>'+esc(s.hold?'Safety hold':s.fault||'No active fault')+'</strong><p>'+(s.fault==='Network loss'?'Readings unavailable':s.ready+' ready · '+s.queue+' waiting')+'</p>'+(c?'INC-'+c.id+' · '+c.stage+' · '+(c.tech||'Unassigned')+'<p>'+esc(c.summary)+'</p>':'')+(role==='partner'||role==='technician'?'<p>'+esc(a?.advice||'')+'</p>':'')+(role==='driver'&&trip?'<b>Reserved at '+key(trip.to)+' · '+Math.ceil((trip.due-d.elapsed)/60)+' min</b>':'')
  if(role==='technician'){
+ if(draftState&&draftState!==snapshot()){
+  if($('draft').value===generated)$('draft').value=''
+  $('draftWarning').hidden=false
+  draftState=null
+ }
  for(let op of ['escalate','start','clear','reportFix','summary'])$(op).disabled=!c||!({escalate:!c.tech,start:['Assigned','Reopened'].includes(c.stage),clear:c.stage==='Repairing'&&s.fault,reportFix:c.stage==='Repairing',summary:!pending}[op])
  $('jobs').innerHTML=open.map(x=>'<button onclick="pick('+x.station+')">'+key(x.station)+' · '+(x.tech||'Open')+'</button>').join('')
  $('history').innerHTML=d.history.filter(h=>h.incident===(c||d.incidents.find(x=>x.station===i))?.id).slice(0,6).map(h=>'<p><b>'+h.stage+'</b> '+esc(h.note)+'</p>').join('')
  }
 }
-function pick(v){if(pending||recording?.state==='recording')return;lastClip=null;if($('retry'))$('retry').hidden=true;$('form').inert=true;i=+v;$('station').value=i;c=null;$('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
+function snapshot(){
+ const s=d.stations[i]
+ return JSON.stringify([i,c?.id,c?.stage,s.hold,s.fault])
+}
+function pick(v){if(booking||pending||recording?.state==='recording')return;lastClip=null;if($('retry'))$('retry').hidden=true;$('form').inert=true;i=+v;sessionStorage.swapStation=i;$('station').value=i;c=null;
+ if($('correction'))$('correction').hidden=true
+ if($('draftWarning'))$('draftWarning').hidden=true
+ $('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
 $('station').onchange=e=>pick(e.target.value)
 async function send(op,params={}){
  const target=i
@@ -38,6 +56,7 @@ async function send(op,params={}){
  if(target===i)tell('Saved · '+key(i))
 }
 const bind=(id,fn)=>$(id).onclick=async()=>{try{tell('');await fn()}catch(e){tell(e.message)}}
+bind('resume',()=>send('pause',{value:false}))
 if(role==='partner'){
  $('form').innerHTML='<h2>Report a problem</h2><button id="quick">Speak Hindi · हिंदी बोलें</button> <button id="sample">Try example</button><p id="hint">No model download. Your browser may send speech to its recognition service. Use fictional reports.</p><details><summary>Local Hindi mic or audio upload · optional 48 MB pack</summary><button id="mic">Record Hindi · बोलकर बताएं</button><button hidden id="retry">Retry last recording</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · 30 seconds maximum. Pack cached if storage allows.</p></details><p>Check the text before sending.</p><textarea id="text" aria-label="Complaint" placeholder="चार्जर काम नहीं कर रहा है"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
  function lock(b){
@@ -45,7 +64,7 @@ if(role==='partner'){
  for(const id of ['quick','sample','station','audio','mic','submit','retry'])$(id).disabled=b||(id==='quick'&&!Speech)
  }
  const correction=document.createElement('button')
- correction.hidden=true
+ correction.hidden=true;correction.id='correction'
  $('text').after(correction)
  correction.onclick=()=>{
   $('text').value=$('text').value.replace(/चार्ज कम नहीं कर/g,'चार्जर काम नहीं कर')
@@ -55,7 +74,7 @@ if(role==='partner'){
  const quick=$('quick'),Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  const fallback='Use the Hindi mic on your keyboard, type, or open the local audio option below.'
  if(!Speech){quick.disabled=true;$('hint').textContent=fallback}
- bind('sample',()=>{$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
+ bind('sample',()=>{correction.hidden=true;$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
  bind('quick',async()=>{
   const r=new Speech()
   r.lang='hi-IN';r.continuous=true;r.interimResults=true
@@ -121,25 +140,44 @@ if(role==='partner'){
  try{recording.start()}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
  $('quick').disabled=$('sample').disabled=$('station').disabled=$('audio').disabled=$('retry').disabled=$('submit').disabled=true;$('mic').textContent='Stop recording';timer=setTimeout(()=>recording.stop(),28000)
  })
- bind('submit',async()=>{lastClip=null;$('retry').hidden=true;await send('report',{note:$('text').value,priority:$('priority').value});$('text').value=''})
+ bind('submit',async()=>{
+ const note=$('text').value
+ lock(true)
+ try{
+  await send('report',{note,priority:$('priority').value})
+  lastClip=null;$('retry').hidden=true
+  if($('correction'))$('correction').hidden=true
+  if($('text').value===note)$('text').value=''
+ }finally{lock(false)}
+ })
 }
 if(role==='technician'){
- $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Generate handover · instant</button><small>Compact neural model · Runs in this tab</small><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
- bind('summary',async()=>{let target=i,caseId=c?.id
+ $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Generate handover · instant</button><p hidden role="status" id="draftWarning">Incident changed. Generate a new handover before using these notes.</p><small>Compact neural model · Runs in this tab</small><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
+ bind('summary',async()=>{let target=i,caseId=c?.id,at=snapshot()
  pending=true;$('summary').disabled=$('station').disabled=true
  $('draft').value=''
  try{
  tell('Generating on this computer…');let r=await request('/summary',{i})
- if(target===i&&caseId===c?.id){$('draft').value=r.text;tell('AI draft · Readings at request time. Review before use.')}
+ if(target===i&&caseId===c?.id&&at===snapshot()){
+ draftState=at;generated=r.text;$('draftWarning').hidden=true;$('draft').value=r.text;tell('AI draft · Readings at request time. Review before use.')}
  else tell('Case changed. Generate a new handover.')
  }finally{pending=false;$('station').disabled=false;$('summary').disabled=!c}})
  for(let op of ['escalate','start','clear','reportFix'])bind(op,()=>send(op,{note:$('notes').value}))
 }
 if(role==='driver'){
- $('form').innerHTML='<label>Remaining range in km<input id="range" type="number" value="10" min="0" max="100"></label><button id="find">Find alternatives</button><p>One simulated driver per browser. A reservation may change if station capacity falls.</p>'
- bind('find',async()=>{let r=await request('/options',{i}),options=r.options.filter(x=>x.km<=+$('range').value)
+ $('form').innerHTML='<label>Remaining range in km<input id="range" type="number" step="any" required value="10" min="0" max="100"></label><button id="find">Find alternatives</button><p>Nearby stations within 10 km. One active reservation at a time. A reservation may change if station capacity falls.</p>'
+ $('range').oninput=()=>{$('result').hidden=true;tell('')}
+ bind('find',async()=>{
+ const field=$('range'),range=field.valueAsNumber,source=i
+ if(!field.validity.valid)return tell('Enter a range from 0 to 100 km.')
+ const r=await request('/options',{i})
+ if(i!==source||field.valueAsNumber!==range||$('find').disabled)return
+ const options=r.options.filter(x=>x.km<=range)
  show(options.map(x=>'<p>'+key(x.i)+' · '+x.km+' km · '+x.slots+' available</p><button id="book'+x.i+'">Accept & reserve</button>').join('')||'No suitable alternative. Refresh after capacity changes.')
- for(let x of options)bind('book'+x.i,async()=>{await send('reserve',{ticket,to:x.i});$('result').hidden=true})})
+ for(let x of options)bind('book'+x.i,async()=>{if(booking||i!==source||field.valueAsNumber!==range)return
+ booking=true;$('result').hidden=true;$('station').disabled=field.disabled=$('find').disabled=true
+ try{await send('reserve',{ticket,to:x.i,range})}
+ finally{booking=false;$('station').disabled=field.disabled=false;$('find').disabled=d.flow.trips.some(t=>t.ticket===ticket)}})})
 }
 if(role==='lab'){
  $('form').innerHTML='<h2>What if this station loses power?</h2><label>Drivers affected<input type="number" id="count" min="1" max="100" value="24"></label><button id="run">Compare current snapshot</button><button id="baseline">Replay fixed BS-014 example</button><p>Each strategy starts with the same queues and batteries. We count travel and waiting until each swap, capped at 30 minutes per driver. No new arrivals or repairs during replay. Existing reservations join the destination queue first.</p>'

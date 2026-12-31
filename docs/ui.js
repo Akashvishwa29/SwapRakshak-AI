@@ -1,5 +1,5 @@
 let data,current,key='',writing=false,version=0
-selected=13
+selected=Number(sessionStorage.swapStation??13)
 const esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const activeCase=c=>!['Closed','Archived'].includes(c.stage)
 const label=c=>'INC-'+c.id+' · '+code(c.station)+' · '+c.stage
@@ -7,9 +7,18 @@ const original=render
 render=function(){
  original()
  const all=data.incidents,live=all.filter(activeCase),c=live.find(x=>x.station===selected)
+ sessionStorage.swapStation=selected
  current=c;assistant(c);showPlan(live)
  const signature=JSON.stringify([selected,all,data.history,stations[selected].fault])
  if(signature!==key){
+ // A different case can change during typing (dispatch, verification or reset).
+ const desk=$('desk'),context=selected+'-'+(c?.id??'new')
+ const preserve=desk.dataset.context===context
+ const fields=['complaint','priority','repair','tech']
+ const saved=preserve?fields.map(id=>[id,$(id)?.value]):[]
+ const focus=preserve&&document.activeElement?.id
+ const expanded=preserve&&$('complaint')?.closest('details').open
+ desk.dataset.context=context
  key=signature
  const history=id=>data.history.filter(h=>h.incident===id).map(h=>`<div class="event"><time title="${h.stamp}">T+${h.seconds}s</time><b>${h.stage}</b><span>${esc(h.note)}</span></div>`).join('')
  const free=data.eligible[c?.id]||[]
@@ -30,6 +39,12 @@ render=function(){
  <button id="report">Submit report</button></div></details>
  ${c?history(c.id):''}
  <details><summary>Closed and archived cases · ${all.length-live.length}</summary>${all.filter(x=>!activeCase(x)).map(x=>'<details><summary>'+label(x)+' · '+esc(x.summary)+'</summary>'+history(x.id)+'</details>').join('')||'<p>No past cases.</p>'}</details>`
+ for(const [id,value] of saved){
+  const field=$(id)
+  if(field&&value!==undefined&&(!field.options||Array.from(field.options).some(o=>o.value===value)))field.value=value
+ }
+ if(expanded)$('complaint').closest('details').open=true
+ if(fields.includes(focus))$(focus)?.focus({preventScroll:true})
  $('cases').onchange=e=>{if(e.target.value!=='')select(+e.target.value)}
  for(let op of ['assign','start','reportFix','report'])if($(op))$(op).onclick=()=>send(op,{value:$('tech')?.value,note:op==='report'?$('complaint').value:$('repair')?.value,priority:$('priority')?.value})
  }
@@ -44,6 +59,7 @@ async function sync(body){
  const d=await r.json()
  if(id!==version)return
  if(!r.ok){alert(d.error);return}
+ if(body?.op==='report'&&body.i===selected&&$('complaint')?.value===body.note)$('complaint').value=''
  if(body?.op==='release')$('review').value=''
  data=d;({stations,elapsed,events,paused,total}=d)
  $('speed').value=d.speed+'×'

@@ -60,3 +60,5 @@ Run `node feature-test.js` for portal API checks. To exercise the models too, pa
 Browser speech support and accuracy vary. Try keyboard dictation or the editable example if unavailable. The optional local microphone and file upload use Vosk Hindi 0.22 (about 48 MB including runtime, loaded only on demand). Audio stays in the tab in this mode. Model parts are cached when browser storage permits. Use fictional data only.
 
 Run `node build-pages.js` then `node pages-test.js` to check the public simulation and 105 supported handover contexts. Rebuild the compact weights with `python3 train-handover.py` (NumPy). The full Whisper/Qwen setup above is for the Node server only.
+
+Run the end-to-end judge checks with Playwright and Chrome installed. Serve docs on loopback port 18765, then run `node judge-test.cjs`. To check a deployed sandbox, pass its full URL ending in a slash. The tests use fresh browser contexts with synthetic cases and reset only their own session.

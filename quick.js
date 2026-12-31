@@ -1,5 +1,5 @@
  const correction=document.createElement('button')
- correction.hidden=true
+ correction.hidden=true;correction.id='correction'
  $('text').after(correction)
  correction.onclick=()=>{
   $('text').value=$('text').value.replace(/चार्ज कम नहीं कर/g,'चार्जर काम नहीं कर')
@@ -9,7 +9,7 @@
  const quick=$('quick'),Speech=window.SpeechRecognition||window.webkitSpeechRecognition
  const fallback='Use the Hindi mic on your keyboard, type, or open the local audio option below.'
  if(!Speech){quick.disabled=true;$('hint').textContent=fallback}
- bind('sample',()=>{$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
+ bind('sample',()=>{correction.hidden=true;$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
  bind('quick',async()=>{
   const r=new Speech()
   r.lang='hi-IN';r.continuous=true;r.interimResults=true

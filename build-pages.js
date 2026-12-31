@@ -46,6 +46,8 @@ return async(url,opts={})=>{
  ${features.slice(features.indexOf(" if(req.url==='/compare')"),features.lastIndexOf('\n}'))}
 }
 }
+// A restored tab must read the latest database before its timer writes again.
+window.addEventListener?.('pageshow',e=>{if(e.persisted)location.reload()})
 let ready=init()
 window.demoFetch=async(...args)=>{try{return await (await ready)(...args)}catch(e){console.error(e);return new Response(JSON.stringify({error:e.message}),{status:400})}}
 })()`)

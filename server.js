@@ -43,6 +43,7 @@ function act(b){
  if(op==='reserve'){
  check(Number.isInteger(i)&&n.stations[i]&&Number.isInteger(b.to)&&i!==b.to&&n.stations[b.to])
  const km=plan.distance(i,b.to)
+ if(b.range!==undefined)check(Number.isFinite(b.range)&&b.range>=km&&b.range<=100,'Outside remaining range. Refresh alternatives.')
  check(km<=10&&plan.overview(n)[b.to].slots>0,'No remaining capacity. Refresh alternatives.')
  check(typeof b.ticket==='string'&&/^[a-z0-9-]{8,60}$/i.test(b.ticket)&&!n.flow.trips.some(t=>t.ticket===b.ticket),'Reservation already active')
  n.flow.trips.push({from:i,to:b.to,km,due:n.elapsed+Math.ceil(km*120),count:1,ticket:b.ticket,logged:true})

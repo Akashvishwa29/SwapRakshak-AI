@@ -14,6 +14,7 @@ p.stdout.once('data',async()=>{try{
  assert.deepEqual((await call('/compare',{i:13,count:24})).trial,require('./benchmark.json'))
  let to=(await call('/options',{i:13})).options[0].i
  const r={op:'reserve',ticket:'123456789',i:13,to}
+ await call('/api',{...r,range:0},400)
  await call('/api',r);await call('/api',r,400)
  await call('/speech',Buffer.alloc(45000),400)
  console.log('All four pages, comparison, booking and silence checks passed')
