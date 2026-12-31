@@ -21,7 +21,7 @@
  stopVoice.hidden=true
  quick.after(stopVoice)
  if(!Speech){quick.disabled=true;$('hint').textContent=fallback}
- bind('sample',()=>{correction.hidden=true;$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
+ bind('sample',()=>{correction.hidden=true;$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.');$('text').scrollIntoView({block:'center'})})
  bind('quick',async()=>{
   let r
   try{r=new Speech()}catch{return tell(fallback)}

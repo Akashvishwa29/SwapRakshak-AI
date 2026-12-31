@@ -32,7 +32,7 @@ async function refresh(){
  $('live').innerHTML='<strong>'+esc(s.hold?'Safety hold':s.fault||'No active fault')+'</strong><p>'+(s.fault==='Network loss'?'Readings unavailable':s.ready+' ready · '+s.queue+' waiting')+'</p>'+(c?'INC-'+c.id+' · '+c.stage+' · '+(c.tech||'Unassigned')+'<p>'+esc(c.summary)+'</p>':'')+(role==='partner'||role==='technician'?'<p>'+esc(a?.advice||'')+'</p>':'')+(role==='driver'&&trip?'<b>Reserved at '+key(trip.to)+' · '+Math.ceil((trip.due-d.elapsed)/60)+' min</b>':'')
  if(role==='technician'){
  if(draftState&&draftState!==snapshot()){
-  if($('draft').value===generated)$('draft').value=''
+  if($('draft').value===generated){$('draft').value='';$('draft').style.height='auto'}
   $('draftWarning').hidden=false
   draftState=null
  }
@@ -47,7 +47,7 @@ function snapshot(){
 }
 function pick(v){if(booking||pending||recording?.state==='recording')return;lastClip=null;if($('retry'))$('retry').hidden=true;$('form').inert=true;i=+v;sessionStorage.swapStation=i;$('station').value=i;c=null;
  if($('correction'))$('correction').hidden=true
- if($('draftWarning'))$('draftWarning').hidden=true
+ if($('draftWarning')){$('draftWarning').hidden=true;$('draft').style.height='auto';draftState=null}
  $('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
 $('station').onchange=e=>pick(e.target.value)
 async function send(op,params={}){
@@ -58,7 +58,7 @@ async function send(op,params={}){
 const bind=(id,fn)=>$(id).onclick=async()=>{try{tell('');await fn()}catch(e){tell(e.message)}}
 bind('resume',()=>send('pause',{value:false}))
 if(role==='partner'){
- $('form').innerHTML='<h2>Report a problem</h2><button id="quick">Speak Hindi · हिंदी बोलें</button> <button id="sample">Try example</button><p id="hint">No model download. Your browser may send speech to its recognition service. Use fictional reports.</p><details><summary>Local Hindi mic or audio upload · optional 48 MB pack</summary><button id="mic">Record Hindi · बोलकर बताएं</button><button hidden id="retry">Retry last recording</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · 30 seconds maximum. Pack cached if storage allows.</p></details><p>Check the text before sending.</p><textarea id="text" aria-label="Complaint" placeholder="चार्जर काम नहीं कर रहा है"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
+ $('form').innerHTML='<h2>Report a problem</h2><button id="quick">Speak Hindi · हिंदी बोलें</button> <button id="sample">Try example</button><p id="hint">No model download. Your browser may send speech to its recognition service. Use fictional reports.</p><details><summary>Local Hindi mic or audio upload · optional 48 MB pack</summary><button id="mic">Record Hindi · बोलकर बताएं</button><button hidden id="retry">Retry last recording</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · 30 seconds maximum. Pack cached if storage allows.</p></details><p>Check the text before sending.</p><textarea id="text" aria-label="Complaint" maxlength="500" placeholder="अपनी शिकायत यहाँ लिखें… / Enter a report"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
  function lock(b){
  pending=b
  for(const id of ['quick','sample','station','audio','mic','submit','retry'])$(id).disabled=b||(id==='quick'&&!Speech)
@@ -86,7 +86,7 @@ if(role==='partner'){
  stopVoice.hidden=true
  quick.after(stopVoice)
  if(!Speech){quick.disabled=true;$('hint').textContent=fallback}
- bind('sample',()=>{correction.hidden=true;$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
+ bind('sample',()=>{correction.hidden=true;$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.');$('text').scrollIntoView({block:'center'})})
  bind('quick',async()=>{
   let r
   try{r=new Speech()}catch{return tell(fallback)}
@@ -177,6 +177,11 @@ if(role==='partner'){
  })
  bind('submit',async()=>{
  const note=$('text').value
+ if(!note.trim()||note.length>500){
+  tell('Enter 1–500 characters before sending. शिकायत लिखें या बोलें।')
+  $('text').focus()
+  return
+ }
  lock(true)
  try{
   await send('report',{note,priority:$('priority').value})
@@ -188,13 +193,20 @@ if(role==='partner'){
 }
 if(role==='technician'){
  $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Generate handover · instant</button><p hidden role="status" id="draftWarning">Incident changed. Generate a new handover before using these notes.</p><small>Compact neural model · Runs in this tab</small><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
+ function fitDraft(){
+  const draft=$('draft')
+  draft.style.height='auto'
+  if(draft.value)draft.style.height=(draft.scrollHeight+draft.offsetHeight-draft.clientHeight+2)+'px'
+ }
+ $('draft').addEventListener('input',fitDraft)
+ window.addEventListener('resize',fitDraft)
  bind('summary',async()=>{let target=i,caseId=c?.id,at=snapshot()
  pending=true;$('summary').disabled=$('station').disabled=true
  $('draft').value=''
  try{
  tell('Generating on this computer…');let r=await request('/summary',{i})
  if(target===i&&caseId===c?.id&&at===snapshot()){
- draftState=at;generated=r.text;$('draftWarning').hidden=true;$('draft').value=r.text;tell('AI draft · Readings at request time. Review before use.')}
+ draftState=at;generated=r.text;$('draftWarning').hidden=true;$('draft').value=r.text;fitDraft();tell('AI draft · Readings at request time. Review before use.')}
  else tell('Case changed. Generate a new handover.')
  }finally{pending=false;$('station').disabled=false;$('summary').disabled=!c}})
  for(let op of ['escalate','start','clear','reportFix'])bind(op,()=>send(op,{note:$('notes').value}))
