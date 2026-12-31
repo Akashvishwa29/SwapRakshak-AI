@@ -1,4 +1,4 @@
-[Play the animated presentation](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/pitch/index.html) · [Open the demo](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/) · [Download PowerPoint](https://raw.githubusercontent.com/Akashvishwa29/SwapRakshak-AI/main/presentation/SwapRakshak-AI.pptx)
+[Open the demo](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/) · [Download PowerPoint](https://raw.githubusercontent.com/Akashvishwa29/SwapRakshak-AI/main/presentation/SwapRakshak-AI.pptx)
 
 ![SwapRakshak AI](../docs/pitch/slide-1.png)
 
