@@ -10,7 +10,7 @@ Open the demo in a current desktop browser. Use the **same tab** and the Operati
 
 Try Strategy lab → Replay fixed BS-014 example. In the simulated 30-minute outage, capacity-aware routing served 24 drivers versus 18 with nearest routing, at 38.4 additional total km. See [scenario assumptions](DEMO.md).
 
-Voice and generation run on demand in your browser. First use downloads Transformers.js from jsDelivr and model files from Hugging Face (about 260 MB for Hindi and 760 MB for Qwen). Use a laptop with adequate free memory and allow time for initialization. A microphone requires permission. Ordinary text, dispatch, verification and strategy replay work without AI downloads. If the CDN is blocked use the local setup below.
+Partner → Speak Hindi uses browser dictation (hi-IN). Allow microphone access. Your browser may send speech to its recognition service. Review the text before submitting. Technician → Generate handover uses a bundled 27 KB neural next-word model trained on synthetic incident states. It only drafts station handovers. No API key or separate model download is required for these two actions.
 
 ### Development
 
@@ -56,8 +56,7 @@ Run `node feature-test.js` for portal API checks. To exercise the models too, pa
 
 ### Browser AI reliability
 
-Use the public Partner portal in an up-to-date desktop Chrome window. Allow microphone access or upload a short Hindi WAV. First use downloads approximately 260 MB for Whisper Small and 760 MB for Qwen on the Technician page, plus the inference runtime. Leave the tab open for the first run. Processing takes place in a dedicated browser worker.
 
-The browser stores versioned model parts in Cache Storage when available. A dropped transfer retries automatically with backoff and HTTP byte ranges. A reload can reuse completed 8 MiB blocks, subject to storage quota and browser eviction. The recording itself is held only in memory. Use Retry last recording after an error without leaving the page, or reselect the file after a reload. Browser restrictions, device memory and network access to Hugging Face and jsDelivr can affect availability. Text intake and manually entered service notes remain available.
+Browser speech support and accuracy vary. Try keyboard dictation or the editable example if unavailable. The optional local microphone and file upload use Vosk Hindi 0.22 (about 48 MB including runtime, loaded only on demand). Audio stays in the tab in this mode. Model parts are cached when browser storage permits. Use fictional data only.
 
-Run `node download-test.js` for interrupted transfer and cache replay tests. Run `node build-pages.js` after editing the worker or portal. For a fresh browser smoke test use synthetic speech and check that the editable Hindi transcript precedes submission and generated handovers show simulator readings separately.
+Run `node build-pages.js` then `node pages-test.js` to check the public simulation and 105 supported handover contexts. Rebuild the compact weights with `python3 train-handover.py` (NumPy). The full Whisper/Qwen setup above is for the Node server only.

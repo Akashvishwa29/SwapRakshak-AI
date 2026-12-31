@@ -39,11 +39,57 @@ async function send(op,params={}){
 }
 const bind=(id,fn)=>$(id).onclick=async()=>{try{tell('');await fn()}catch(e){tell(e.message)}}
 if(role==='partner'){
- $('form').innerHTML='<h2>Report a problem</h2><button id="mic">Record Hindi · बोलकर बताएं</button><button hidden id="retry">Retry last recording</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · First use downloads ~260 MB. Keep this tab open. Record up to 28 seconds or upload up to 30 seconds. Check the text before sending.</p><textarea id="text" aria-label="Complaint" placeholder="चार्जर काम नहीं कर रहा है"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
+ $('form').innerHTML='<h2>Report a problem</h2><button id="quick">Speak Hindi · हिंदी बोलें</button> <button id="sample">Try example</button><p id="hint">No model download. Your browser may send speech to its recognition service. Use fictional reports.</p><details><summary>Local Hindi mic or audio upload · optional 48 MB pack</summary><button id="mic">Record Hindi · बोलकर बताएं</button><button hidden id="retry">Retry last recording</button><label>Or upload a short recording<input type="file" id="audio" accept="audio/*"></label><p>Local transcription · 30 seconds maximum. Pack cached if storage allows.</p></details><p>Check the text before sending.</p><textarea id="text" aria-label="Complaint" placeholder="चार्जर काम नहीं कर रहा है"></textarea><select id="priority" aria-label="Priority"><option>Normal</option><option>High</option><option>Critical</option></select><button id="submit">Send report</button>'
  function lock(b){
  pending=b
- for(const id of ['station','audio','mic','submit','retry'])$(id).disabled=b
+ for(const id of ['quick','sample','station','audio','mic','submit','retry'])$(id).disabled=b||(id==='quick'&&!Speech)
  }
+ const correction=document.createElement('button')
+ correction.hidden=true
+ $('text').after(correction)
+ correction.onclick=()=>{
+  $('text').value=$('text').value.replace(/चार्ज कम नहीं कर/g,'चार्जर काम नहीं कर')
+  correction.hidden=true
+ }
+ $('text').addEventListener('input',()=>correction.hidden=true)
+ const quick=$('quick'),Speech=window.SpeechRecognition||window.webkitSpeechRecognition
+ const fallback='Use the Hindi mic on your keyboard, type, or open the local audio option below.'
+ if(!Speech){quick.disabled=true;$('hint').textContent=fallback}
+ bind('sample',()=>{$('text').value='चार्जर काम नहीं कर रहा है';tell('Example only · Review before submitting.')})
+ bind('quick',async()=>{
+  const r=new Speech()
+  r.lang='hi-IN';r.continuous=true;r.interimResults=true
+  lock(true)
+  let done=false,track,silence,words=""
+  const timeout=setTimeout(()=>{finish(words);r.abort()},30000)
+  function finish(text){
+   if(done)return
+   done=true;clearTimeout(silence);track?.stop();clearTimeout(timeout);lock(false)
+   if(text){
+    correction.hidden=!text.includes('चार्ज कम नहीं कर')
+    correction.textContent='Did you mean “चार्जर काम नहीं कर…”? Apply correction'
+    $('text').value=($('text').value+' '+text).trim();tell('Review the transcript before sending.')}
+   else tell('Browser dictation unavailable or no speech heard. '+fallback)
+  }
+  r.onresult=e=>{
+   if(done)return
+   words=Array.from(e.results,x=>x[0].transcript.trim()).join(' ')
+   tell('Listening · '+words)
+   clearTimeout(silence)
+   silence=setTimeout(()=>r.stop(),1800)
+  }
+  r.onerror=r.onend=()=>finish(words)
+  tell('Listening · हिंदी में बोलें')
+  try{
+   if(navigator.mediaDevices && /Chrome\//.test(navigator.userAgent)){
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true})
+    track=stream.getAudioTracks()[0]
+    if(done)return track.stop()
+    r.start(track)
+   }else r.start()
+  }catch{finish()}
+ })
+
  async function transcribe(blob){
  if(pending)return
  lastClip=blob;$('retry').hidden=true;lock(true)
@@ -73,12 +119,12 @@ if(role==='partner'){
  const chunks=[];recording.ondataavailable=e=>chunks.push(e.data)
  recording.onstop=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());$('station').disabled=false;$('mic').textContent='Record Hindi';transcribe(new Blob(chunks,{type:recording.mimeType}))}
  try{recording.start()}catch(e){stream.getTracks().forEach(t=>t.stop());throw e}
- $('station').disabled=$('audio').disabled=$('retry').disabled=$('submit').disabled=true;$('mic').textContent='Stop recording';timer=setTimeout(()=>recording.stop(),28000)
+ $('quick').disabled=$('sample').disabled=$('station').disabled=$('audio').disabled=$('retry').disabled=$('submit').disabled=true;$('mic').textContent='Stop recording';timer=setTimeout(()=>recording.stop(),28000)
  })
  bind('submit',async()=>{lastClip=null;$('retry').hidden=true;await send('report',{note:$('text').value,priority:$('priority').value});$('text').value=''})
 }
 if(role==='technician'){
- $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Draft with Qwen · ~760 MB first use</button><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
+ $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Generate handover · instant</button><small>Compact neural model · Runs in this tab</small><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
  bind('summary',async()=>{let target=i,caseId=c?.id
  pending=true;$('summary').disabled=$('station').disabled=true
  $('draft').value=''

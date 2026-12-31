@@ -8,9 +8,9 @@ out('.nojekyll','')
 let src=read('server.js')
 let backend=src.slice(src.indexOf('db.exec('),src.indexOf('http.createServer')).replace("PRAGMA journal_mode=WAL;","").replace("setInterval(()=>{transact","setInterval(()=>{transact").replace("advance()})},1000)","advance()});persist()},1000)")
 let modules=['planner','model','agent','compare'].map(name=>'factories["./'+name+'"]=function(module){\n'+read(name+'.js')+'\n}').join('\n')
-const infer=read('browser-ai.js')
-out('ai-worker.js',read('ai-worker.js'))
+const infer='const predict=('+require('./handover').toString()+'),compact='+read('handover.json')+'\n'+read('light-voice.js')
 let features=read('features.js')
+features=features.slice(0,features.indexOf(' const issue='))+" text='Local AI draft · '+predict(s,c,compact)+'\\n\\nSimulator readings · '+facts\n"+features.slice(features.indexOf('\n }\n return res.end(JSON.stringify({text}))'))
 out('demo.js',`(()=>{
 const factories={},cache={}
 function require(name){if(!cache[name]){let m={exports:{}};factories[name](m);cache[name]=m.exports}return cache[name]}
@@ -51,6 +51,13 @@ window.demoFetch=async(...args)=>{try{return await (await ready)(...args)}catch(
 })()`)
 out('ui.js',read('ui.js').replace("fetch('/api'","demoFetch('/api'").replace('Connection unavailable · Start server.js and reopen http://127.0.0.1:8743/','Demo unavailable. Enable browser storage and reload.'))
 for(let role of ['index','partner','technician','driver','lab']){
- let page=read(role==='index'?'index.html':'portal.html').replace('src="/ui.js"','src="./ui.js"').replaceAll('href="/','href="./').replace(/href="\.\/(partner|driver|lab|technician)"/g,'href="./$1.html"').replace('location.pathname.slice(1)',JSON.stringify(role)).replace('await fetch(url','await demoFetch(url').replace('<script>','<script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>').replace('<main>','<main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p>').replace('30 seconds maximum','First use downloads ~260 MB. Keep this tab open. Record up to 28 seconds or upload up to 30 seconds').replace('Draft handover with Qwen','Draft with Qwen · ~760 MB first use').replace("localStorage.tripId","sessionStorage.tripId").replaceAll('localStorage.tripId','sessionStorage.tripId')
+ let page=read(role==='index'?'index.html':'portal.html').replace('src="/ui.js"','src="./ui.js"').replaceAll('href="/','href="./').replace(/href="\.\/(partner|driver|lab|technician)"/g,'href="./$1.html"').replace('location.pathname.slice(1)',JSON.stringify(role)).replace('await fetch(url','await demoFetch(url').replace('<script>','<script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>').replace('<main>','<main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p>').replace("localStorage.tripId","sessionStorage.tripId").replaceAll('localStorage.tripId','sessionStorage.tripId')
+ page=page.replace('Draft handover with Qwen','Generate handover · instant').replace('<textarea id="draft"','<small>Compact neural model · Runs in this tab</small><textarea id="draft"')
+ .replace('<button id="mic">','<button id="quick">Speak Hindi · हिंदी बोलें</button> <button id="sample">Try example</button><p id="hint">No model download. Your browser may send speech to its recognition service. Use fictional reports.</p><details><summary>Local Hindi mic or audio upload · optional 48 MB pack</summary><button id="mic">')
+ .replace('Check the text before sending.</p>','Pack cached if storage allows.</p></details><p>Check the text before sending.</p>')
+ .replace("['station','audio'", "['quick','sample','station','audio'")
+ .replace('$(id).disabled=b', "$(id).disabled=b||(id==='quick'&&!Speech)")
+ .replace("$('station').disabled=$('audio')", "$('quick').disabled=$('sample').disabled=$('station').disabled=$('audio')")
+ .replace(' async function transcribe(blob)',read('quick.js')+'\n async function transcribe(blob)')
  out(role+'.html',page)
 }
