@@ -1,10 +1,12 @@
 # Three-minute demonstration
 
+For a quick overview, click **Run judge demo** on Operations. The replay runs in isolation and takes about eight seconds.
+
 Before the round, run the app, check model availability and use the role links in the same tab. Use a fresh database or archive existing demo incidents with Reset. Keep the clock at 10×. BS-014 starts with a charger fault. Browser microphone permission is needed only for recording.
 
 **0:00–0:30**  Open Partner at BS-014. Say “तीन चार्जर काम नहीं कर रहे हैं।” Review the Hindi transcript before submitting. If the microphone is unavailable, upload a short WAV or type the report. Show the assistant matching three unavailable slots to the complaint.
 
-**0:30–1:00**  Apply the dispatch plan. At Technician select BS-014 and draft a handover. Point out the separately supplied telemetry and review the draft. Start the repair.
+**0:30–1:00**  Answer Yes to both dashboard checks to trigger automatic dispatch. Apply the dispatch plan for remaining cases. At Technician select BS-014 and draft a handover. Point out the separately supplied telemetry and review the draft. Start the repair.
 
 **1:00–1:35**  On the network map choose an operational central station and inject Demand surge. Show dashed routes and receiving capacity. In Driver, select the affected station, check remaining range and reserve one available alternative for a new virtual driver.
 

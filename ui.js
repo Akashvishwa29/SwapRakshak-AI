@@ -9,6 +9,11 @@ render=function(){
  const all=data.incidents,live=all.filter(activeCase),c=live.find(x=>x.station===selected)
  sessionStorage.swapStation=selected
  current=c;assistant(c);showPlan(live)
+ showEvidence($('proof'),data,selected)
+ const m=data.recovery
+ $('mttr').textContent='MTTR · '+(m.mttr===null?'Awaiting first verified fix':m.mttr+' s')
+ $('durations').textContent=m.closed+' verified · '+m.failed+' reopened attempts · '+m.downtime+' s station downtime (simulated)'
+ if($('durList').parentElement.open)$('durList').innerHTML=m.rows.slice().reverse().map(r=>'<p>INC-'+r.incident+' · '+r.stage+' · '+r.age+' s elapsed · '+r.downtime+' s down</p>').join('')
  const signature=JSON.stringify([selected,all,data.history,stations[selected].fault])
  if(signature!==key){
  // A different case can change during typing (dispatch, verification or reset).
@@ -69,7 +74,7 @@ async function sync(body){
  }catch(e){$('connection').textContent='Connection unavailable · Start server.js and reopen http://127.0.0.1:8743/';console.error(e)}
  finally{if(body)writing=false}
 }
-function send(op,args={}){if(data)sync({op,i:selected,id:current?.id,...args})}
+function send(op,args={}){if(data)return sync({op,i:selected,id:current?.id,...args})}
 $('station').onchange=e=>select(+e.target.value)
 $('filter').onchange=()=>render()
 $('inject').onclick=()=>send('inject',{value:$('fault').value})
@@ -82,6 +87,7 @@ function assistant(c){
  const a=data.agents.find(x=>x.id===c?.id),box=$('assistant')
  if(!a){box.hidden=true;return}
  box.hidden=false
+ guided($('checks'),a,c,value=>send('answer',{value}))
  $('agentPhase').textContent=a.hazard?'Safety hold':a.phase
  $('summary').textContent='Reported · '+a.intent.label+(a.intent.count?' · '+a.intent.count+' chargers':'')+(a.intent.queue?' · Queue mentioned':'')
  $('diagnosis').textContent=a.cause?'Likely issue · '+a.cause:'Checking station signals…'
@@ -131,3 +137,25 @@ function showPlan(live){
 $('dispatchAll').onclick=()=>send('dispatchAll')
 $('route').onclick=()=>send('route')
 $('auto').onclick=()=>send('auto',{value:!data.flow.auto})
+
+let playback
+$('closeTour').onclick=()=>{clearInterval(playback);$('tour').hidden=true}
+$('judge').onclick=async()=>{
+ clearInterval(playback)
+ $('tour').hidden=false;$('frames').textContent='Running scenario…'
+ $('judge').disabled=true
+ try{
+  const r=await fetch('/tour'),result=await r.json()
+  if(!r.ok)throw Error(result.error)
+  const frames=result.frames
+  $('frames').replaceChildren()
+  function reveal(){
+   const frame=frames.shift(),li=document.createElement('li')
+   li.textContent=frame.title+' · '+frame.detail+' · T+'+frame.reading.at+'s'
+   $('frames').append(li)
+   if(!frames.length)clearInterval(playback)
+  }
+  playback=setInterval(reveal,1600);reveal()
+ }catch(e){$('frames').textContent=e.message}
+ finally{$('judge').disabled=false}
+}

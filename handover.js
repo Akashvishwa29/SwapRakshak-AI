@@ -1,4 +1,5 @@
 module.exports=function predict(s,c,{issues,stages,words,a,b}){
+ if(!s.hold&&s.pack)return s.pack+' stopped charging on C01. Battery specialist review required. Case status '+c.stage+'.'
  const issue=issues.indexOf(s.hold?'Safety hold':s.fault||'No active equipment alarm')
  const stage=stages.indexOf(c.stage)
  if(issue<0||stage<0)return 'Review the current incident record.'

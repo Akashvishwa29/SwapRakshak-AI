@@ -14,6 +14,8 @@ function capacity(s){return s.fault==='Power outage'?0:s.fault==='Charger failur
 function status(s){return s.fault==='Network loss'?'Unknown':!capacity(s)?'Offline':s.fault||!s.ready?'Degraded':'Online'}
 function refill(s){while(s.jobs.length<8&&s.jobs.length+s.ready<20)s.jobs.push(1200+Math.floor(rand()*1200))}
 function apply(i,f){let s=stations[i];let old=s.fault;s.fault=f
+s.pack=f==='Pack not charging'?'BAT-'+String(i+1).padStart(3,'0')+'-01':null
+if(s.pack){s.packTest={id:s.pack,seconds:0,complete:false};if(!s.jobs.length&&s.ready>=20)s.ready--;refill(s)}
 if(f==='Battery shortage')s.ready=0
 if(f==='Demand surge')s.queue+=18
 log(i,f||old+' cleared in simulator',true)}
@@ -22,7 +24,11 @@ elapsed++
 for(let s of stations){
 let n=capacity(s)
 if(--s.next<=0){s.queue++;s.next=s.fault==='Demand surge'?30:150+Math.floor(rand()*240)}
-for(let j=Math.min(n,s.jobs.length)-1;j>=0;j--)if(--s.jobs[j]<=0){s.jobs.splice(j,1);s.ready++;if(s.fault!=='Network loss')log(s.i,'Battery fully charged')}
+if(s.packTest&&!s.packTest.complete&&!s.pack&&n&&s.jobs.length&&!s.hold){
+ s.packTest.seconds++
+ if(s.jobs[0]<=1)s.packTest.complete=true
+}
+for(let j=Math.min(n,s.jobs.length)-1;j>=0;j--)if(!(s.pack&&j===0)&&--s.jobs[j]<=0){s.jobs.splice(j,1);s.ready++;if(s.fault!=='Network loss')log(s.i,'Battery fully charged')}
 if(!s.hold&&n&&s.ready&&s.queue&&elapsed%30===0){s.ready--;s.queue--;total++;if(s.fault!=='Network loss')log(s.i,'Swap completed · '+s.ready+' batteries ready')}
 refill(s)
 }}

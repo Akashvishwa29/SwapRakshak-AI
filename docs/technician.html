@@ -2,11 +2,11 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#eff4fa;color:#122842;font:16px/1.5 system-ui}header{background:#102137;padding:16px;color:#62ecc7}main,nav{max-width:700px;margin:auto}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}main{padding:18px}a{color:white}section{padding:18px;background:white;border-radius:14px;margin:14px 0}h1,h2,p{margin:6px 0 12px}h1{font-size:27px}h2{font-size:19px}p,small{color:#506482}button,input,select,textarea{border:1px solid #c2d1df;background:white;padding:12px;border-radius:9px;color:inherit;font:inherit;width:100%;margin:5px 0}button{background:#205cd7;color:white;cursor:pointer;font-weight:600}button:disabled{opacity:.55}textarea{min-height:106px}main,section{overflow-wrap:anywhere}summary{cursor:pointer;padding:10px 0}#notice{position:sticky;top:0;background:#fff3c8;color:#653a00;padding:10px;border-radius:8px}#notice:empty{display:none}strong{color:#02735c}table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:9px 5px;text-align:right;border-bottom:1px solid #dbe2ed}th:first-child,td:first-child{text-align:left}.scroll{overflow:auto}.row>*{flex:1;min-width:110px}
 </style>
-<header><nav><b>SwapRakshak AI</b><a href="./">Operations</a></nav></header><main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><small>LOCAL SIMULATION</small><h1 id="title"></h1><label for="station">Station</label><select id="station"></select><div role="status" id="notice"></div><button hidden id="resume">Simulation paused · Resume</button><section id="live">Loading station…</section><section id="form" inert></section><section id="result" hidden></section></main>
-<script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>
+<header><nav><b>SwapRakshak AI</b><a href="./">Operations</a></nav></header><main><p style="margin:0 0 14px;color:#284971">Judge sandbox · Synthetic data stays in this tab. Use the links here to switch roles. Use fictional reports only.</p><small>LOCAL SIMULATION</small><h1 id="title"></h1><label for="station">Station</label><select id="station"></select><div role="status" id="notice"></div><button hidden id="resume">Simulation paused · Resume</button><section id="alerts" role="status" hidden style="background:#fff2cc;color:#683e00"></section><section id="live">Loading station…</section><section id="checks" hidden></section><section id="form" inert></section><section id="proof" hidden></section><section id="result" hidden></section></main>
+<script src="./recovery.js"></script><script src="./sql-wasm.js"></script><script src="./demo.js"></script><script>
 const $=k=>document.getElementById(k),role="technician",names='Rohini|Pitampura|Narela|Burari|Shahdara|Ghaziabad|Punjabi Bagh|Karol Bagh|Civil Lines|Laxmi Nagar|Indirapuram|Dwarka|Janakpuri|Connaught Place|Nizamuddin|Noida 62|Palam|Vasant Kunj|Saket|Okhla|Noida 18|Gurugram|Sohna Road|Badarpur|Faridabad'.split('|')
 const key=i=>'BS-'+String(i+1).padStart(3,'0')+' · '+names[i],esc=t=>String(t).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-let draftState,generated,booking=false
+let uploading=false,draftState,generated,booking=false
 let d,c,i=Number(sessionStorage.swapStation??13),revision=0,recording,timer,pending=false,lastClip=null
 const ticket=sessionStorage.tripId|| (sessionStorage.tripId=crypto.randomUUID())
 $('title').textContent={partner:'Partner support',technician:'Repair desk',driver:'Find a swap',lab:'Strategy comparison'}[role]
@@ -25,18 +25,22 @@ async function refresh(){
  let a=d.agents.find(x=>x.id===c?.id)
  $('resume').hidden=!d.paused
  let trip=d.flow.trips.find(x=>x.ticket===ticket)
+ if(role==='partner')guided($('checks'),a,c,async value=>{try{await send('answer',{value})}catch(e){tell(e.message)}})
  if(role==='driver'){
+  driverAlerts($('alerts'),d,i,ticket)
   $('find').disabled=booking||!!trip
   if(trip)$('result').hidden=true
  }
  $('live').innerHTML='<strong>'+esc(s.hold?'Safety hold':s.fault||'No active fault')+'</strong><p>'+(s.fault==='Network loss'?'Readings unavailable':s.ready+' ready · '+s.queue+' waiting')+'</p>'+(c?'INC-'+c.id+' · '+c.stage+' · '+(c.tech||'Unassigned')+'<p>'+esc(c.summary)+'</p>':'')+(role==='partner'||role==='technician'?'<p>'+esc(a?.advice||'')+'</p>':'')+(role==='driver'&&trip?'<b>Reserved at '+key(trip.to)+' · '+Math.ceil((trip.due-d.elapsed)/60)+' min</b>':'')
  if(role==='technician'){
+ showEvidence($('proof'),d,i)
+ $('photo').disabled=!c||c.stage!=='Repairing'||uploading
  if(draftState&&draftState!==snapshot()){
   if($('draft').value===generated){$('draft').value='';$('draft').style.height='auto'}
   $('draftWarning').hidden=false
   draftState=null
  }
- for(let op of ['escalate','start','clear','reportFix','summary'])$(op).disabled=!c||!({escalate:!c.tech,start:['Assigned','Reopened'].includes(c.stage),clear:c.stage==='Repairing'&&s.fault,reportFix:c.stage==='Repairing',summary:!pending}[op])
+ for(let op of ['escalate','start','clear','reportFix','summary'])$(op).disabled=!c||!({escalate:!c.tech,start:['Assigned','Reopened'].includes(c.stage),clear:c.stage==='Repairing'&&s.fault,reportFix:c.stage==='Repairing'&&!uploading&&!a?.hazard,summary:!pending}[op])
  $('jobs').innerHTML=open.map(x=>'<button onclick="pick('+x.station+')">'+key(x.station)+' · '+(x.tech||'Open')+'</button>').join('')
  $('history').innerHTML=d.history.filter(h=>h.incident===(c||d.incidents.find(x=>x.station===i))?.id).slice(0,6).map(h=>'<p><b>'+h.stage+'</b> '+esc(h.note)+'</p>').join('')
  }
@@ -45,7 +49,8 @@ function snapshot(){
  const s=d.stations[i]
  return JSON.stringify([i,c?.id,c?.stage,s.hold,s.fault])
 }
-function pick(v){if(booking||pending||recording?.state==='recording')return;lastClip=null;if($('retry'))$('retry').hidden=true;$('form').inert=true;i=+v;sessionStorage.swapStation=i;$('station').value=i;c=null;
+function pick(v){if(uploading||booking||pending||recording?.state==='recording')return;lastClip=null;if($('retry'))$('retry').hidden=true;$('form').inert=true;i=+v;sessionStorage.swapStation=i;$('station').value=i;c=null;
+ if($('photo'))$('photo').value=''
  if($('correction'))$('correction').hidden=true
  if($('draftWarning')){$('draftWarning').hidden=true;$('draft').style.height='auto';draftState=null}
  $('result').hidden=true;tell('');for(let t of document.querySelectorAll('textarea'))t.value='';refresh().catch(e=>tell(e.message))}
@@ -192,7 +197,8 @@ if(role==='partner'){
  })
 }
 if(role==='technician'){
- $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Generate handover · instant</button><p hidden role="status" id="draftWarning">Incident changed. Generate a new handover before using these notes.</p><small>Compact neural model · Runs in this tab</small><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
+ $('form').innerHTML='<h2>Work order</h2><button id="summary" disabled>Generate handover · instant</button><p hidden role="status" id="draftWarning">Incident changed. Generate a new handover before using these notes.</p><small>Compact neural model · Runs in this tab</small><textarea id="draft" aria-label="AI draft" placeholder="Review generated text against live readings."></textarea><div class="row"><button id="escalate">Assign crew</button><button id="start">Start repair</button></div><button id="clear">Simulate fault clearance</button><textarea id="notes" placeholder="Actual repair notes" aria-label="Repair notes"></textarea><label>Repair photo (optional)<input type="file" id="photo" accept="image/jpeg,image/png,image/webp"></label><small>Use a fictional image only. Up to 8 MB. A photo supports the repair record but cannot close a case.</small><button id="reportFix">Report fix & verify</button><div id="history"></div><h2>Active jobs</h2><div id="jobs"></div>'
+ $('history').before($('proof'))
  function fitDraft(){
   const draft=$('draft')
   draft.style.height='auto'
@@ -209,7 +215,18 @@ if(role==='technician'){
  draftState=at;generated=r.text;$('draftWarning').hidden=true;$('draft').value=r.text;fitDraft();tell('AI draft · Readings at request time. Review before use.')}
  else tell('Case changed. Generate a new handover.')
  }finally{pending=false;$('station').disabled=false;$('summary').disabled=!c}})
- for(let op of ['escalate','start','clear','reportFix'])bind(op,()=>send(op,{note:$('notes').value}))
+ bind('reportFix',async()=>{
+  if(uploading||!c)return
+  const id=c.id,note=$('notes').value,file=$('photo').files[0]
+  uploading=true;$('reportFix').disabled=$('photo').disabled=$('station').disabled=true
+  try{
+   const photo=await repairPhoto(file)
+   if(c?.id!==id)throw Error('Case changed. Review before sending.')
+   await send('reportFix',{note,photo})
+   $('photo').value=''
+  }finally{uploading=false;$('station').disabled=false;await refresh()}
+ })
+ for(let op of ['escalate','start','clear'])bind(op,()=>send(op,{note:$('notes').value}))
 }
 if(role==='driver'){
  $('form').innerHTML='<label>Remaining range in km<input id="range" type="number" step="any" required value="10" min="0" max="100"></label><button id="find">Find alternatives</button><p>Nearby stations within 10 km. One active reservation at a time. A reservation may change if station capacity falls.</p>'

@@ -1,6 +1,6 @@
 const positions=[[15,19],[28,25],[35,12],[51,15],[70,20],[89,23],[20,37],[38,36],[52,29],[68,39],[82,36],[10,56],[26,51],[48,47],[59,55],[91,50],[20,68],[36,63],[48,73],[65,68],[80,62],[24,81],[35,90],[66,82],[75,91]]
 const homes=[13,5,12,20,1,21,23,8]
-const skills=['charger power safety','power network','charger network','charger safety','power charger','network safety','power safety','network charger']
+const skills=['battery charger power safety','power network','battery charger network','charger safety','battery power charger','network safety','power safety','network charger']
 function distance(a,b){
  const [x,y]=positions[a],[u,v]=positions[b]
  return Math.round(Math.hypot(.45*(x-u),.4*(y-v))*10)/10
@@ -8,7 +8,7 @@ function distance(a,b){
 function skill(s,c){
  if(s.hold)return 'safety'
  if(c.priority==='Critical'&&s.fault!=='Power outage')return 'safety'
- return {'Power outage':'power','Charger failure':'charger','Network loss':'network'}[s.fault||c.summary]||'general'
+ return {'Pack not charging':'battery','Power outage':'power','Charger failure':'charger','Network loss':'network'}[s.fault||s.reported||c.summary]||'general'
 }
 function rank(n,c,cases,techs){
  const required=skill(n.stations[c.station],c)
@@ -37,7 +37,7 @@ function dispatch(n,cases,techs){
 function forecast(s,held=0){
  const lost=s.fault==='Network loss',down=s.fault==='Power outage'
  const interval=s.fault==='Demand surge'?30:270
- const jobs=s.jobs.slice(0,down?0:s.fault==='Charger failure'?5:8)
+ const jobs=s.jobs.slice(0,down?0:s.fault==='Charger failure'?5:8).slice(s.pack?1:0)
  let stock=s.ready-s.queue-held,low=stock,eta=stock<=0?0:null
  // Project committed inventory after expected arrivals and scheduled completions.
  const points=jobs.filter(t=>t<=3600).map(t=>[t,1])
@@ -53,12 +53,18 @@ function overview(n){
  return n.stations.map(s=>forecast(s,held[s.i]))
 }
 function route(n,log,force=false){
+ function notify(r,status){
+  if(!r.ticket)return
+  const f=n.flow
+  f.notices=[{ticket:r.ticket,to:r.to,at:n.elapsed,status},...(f.notices||[])].slice(0,40)
+ }
  let {stations,flow:f,elapsed}=n
  if(!force&&elapsed%30&&!f.trips.some(r=>r.due<=elapsed||stations[r.to].fault||stations[r.to].hold))return
  let keep=[]
  for(let r of f.trips){
  const dest=stations[r.to]
  if(dest.fault||dest.hold){
+ notify(r,'Destination disrupted. Reservation cancelled. Choose another station.')
  stations[r.from].queue+=r.count;f.cancelled+=r.count
  log(r.from,'Route cancelled · '+r.count+' returned to dispatch queue',true)
  }else keep.push(r)
@@ -69,12 +75,14 @@ function route(n,log,force=false){
  for(let r of keep.sort((a,b)=>a.due-b.due)){
  const retained=Math.min(available[r.to],r.count)
  if(retained<r.count){
+ notify(r,'Capacity fell. Reservation released. Check other stations.')
  const delta=r.count-retained
  stations[r.from].queue+=delta;f.cancelled+=delta
  log(r.from,delta+' reservations released · receiving capacity fell',true)
  }
  available[r.to]-=retained
  if(retained&&elapsed>=r.due){
+ notify(r,'Arrived at destination. Joined the swap queue.')
  stations[r.to].queue+=retained;f.arrived+=retained
  log(r.to,retained+' redirected drivers joined queue')
  }else if(retained)f.trips.push({...r,count:retained})

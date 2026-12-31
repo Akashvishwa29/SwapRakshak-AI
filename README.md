@@ -4,6 +4,18 @@
 
 HackSmart 2.0, problem 3 — Station Back in Service. Report an outage in Hindi, route drivers to available batteries, assign a technician and test whether a false repair gets rejected.
 
+### Station Back in Service
+
+Select **Run judge demo** on Operations. It runs the actual recovery engine in a temporary SQLite savepoint and plays six steps. It rolls back the scenario and restores the simulation state. Normal clock activity continues outside the replay.
+
+For a manual run, choose a healthy station, inject **Pack not charging**, and open Partner in the same tab. Inspect the simulated battery ID, then answer the dashboard checks. Missing status or an unresolved issue triggers technician dispatch. If no qualified crew is free the agent retries. A safety report bypasses partner checks. No physical equipment or emergency service connects to the simulator.
+
+- Diagnosis confidence uses a rule-based scale. Matching evidence scores 90, telemetry alone 60, conflicting reports 35 and absent corroboration 20. This is not a calibrated probability.
+- In Technician, start the repair. Optionally attach a fictional JPEG, PNG or WebP up to 8 MB. The browser re-encodes it as a small JPEG before saving the repair attempt. Limit 16 photos per database. Public sessions store evidence in the tab. The local server writes to SQLite. Use synthetic images only.
+- Report a fix before clearing the fault. Review the failure, restart the repair, clear the fault and report again. The pack check requires simulated charge progress or completion. No attachment can bypass verification.
+- Driver shows in-app alerts for the selected station, projected shortages, reservation changes and verified recovery. Keep this portal open to see updates. No external messages or push service.
+- Operations shows elapsed time per incident, total unavailable station-seconds and mean time to verified recovery. Downtime counts power loss, safety hold or zero ready stock while an incident is tracked. Network loss alone does not prove downtime. Reset archives ongoing incidents and preserves history. MTTR excludes unfinished and archived cases.
+
 ### No installation
 
 Open the demo in a current desktop browser. Use the **same tab** and the Operations link to switch roles. Each tab runs the simulation with SQLite in WebAssembly. State lives in browser session storage. Close the tab for a new sandbox. Use fictional data only. The static demo has no shared server or login.
@@ -30,7 +42,7 @@ SQLite stores the current simulation snapshot and incident history in operations
 
 Submit a partner report such as “teen charger kaam nahi kar rahe aur line lagi hai”. The local classifier scores character trigrams against a small built-in example set. Rules extract counts and queue mentions, flag some potential hazards and compare the reported symptom with a simulator snapshot. The timeline advances once per wall-clock second even if the simulation clock is paused. Use Recheck signals for a new snapshot. Escalation ranks eligible technicians by ETA. A flagged safety report raises priority and blocks verification until the demo operator records simulated clearance during repair.
 
-The assistant supports five fault categories and a safety override. Separate local models support voice and drafts. There is no real emergency contact or authorized safety procedure. Negation, multilingual spelling variants and complex complaints can be misclassified. Use fictional scenarios only.
+The assistant supports six fault categories and a safety override. Separate local models support voice and drafts. There is no real emergency contact or authorized safety procedure. Negation, multilingual spelling variants and complex complaints can be misclassified. Use fictional scenarios only.
 
 ## Network response
 
@@ -62,3 +74,5 @@ Browser speech support and accuracy vary. Try keyboard dictation or the editable
 Run `node build-pages.js` then `node pages-test.js` to check the public simulation and 105 supported handover contexts. Rebuild the compact weights with `python3 train-handover.py` (NumPy). The full Whisper/Qwen setup above is for the Node server only.
 
 Run the end-to-end judge checks with Playwright and Chrome installed. Serve docs on loopback port 18765, then run `node judge-test.cjs`. To check a deployed sandbox, pass its full URL ending in a slash. The tests use fresh browser contexts with synthetic cases and reset only their own session.
+
+Run `node recovery-api-test.js` for server-side recovery and isolation checks. With Playwright, Chrome and WebKit installed, run `node recovery-test.cjs` against docs served on loopback port 18765 or pass the public URL with a trailing slash. This uses synthetic screenshots as repair attachments.

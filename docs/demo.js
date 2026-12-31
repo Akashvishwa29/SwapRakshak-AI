@@ -4,7 +4,7 @@ function require(name){if(!cache[name]){let m={exports:{}};factories[name](m);ca
 factories["./planner"]=function(module){
 const positions=[[15,19],[28,25],[35,12],[51,15],[70,20],[89,23],[20,37],[38,36],[52,29],[68,39],[82,36],[10,56],[26,51],[48,47],[59,55],[91,50],[20,68],[36,63],[48,73],[65,68],[80,62],[24,81],[35,90],[66,82],[75,91]]
 const homes=[13,5,12,20,1,21,23,8]
-const skills=['charger power safety','power network','charger network','charger safety','power charger','network safety','power safety','network charger']
+const skills=['battery charger power safety','power network','battery charger network','charger safety','battery power charger','network safety','power safety','network charger']
 function distance(a,b){
  const [x,y]=positions[a],[u,v]=positions[b]
  return Math.round(Math.hypot(.45*(x-u),.4*(y-v))*10)/10
@@ -12,7 +12,7 @@ function distance(a,b){
 function skill(s,c){
  if(s.hold)return 'safety'
  if(c.priority==='Critical'&&s.fault!=='Power outage')return 'safety'
- return {'Power outage':'power','Charger failure':'charger','Network loss':'network'}[s.fault||c.summary]||'general'
+ return {'Pack not charging':'battery','Power outage':'power','Charger failure':'charger','Network loss':'network'}[s.fault||s.reported||c.summary]||'general'
 }
 function rank(n,c,cases,techs){
  const required=skill(n.stations[c.station],c)
@@ -41,7 +41,7 @@ function dispatch(n,cases,techs){
 function forecast(s,held=0){
  const lost=s.fault==='Network loss',down=s.fault==='Power outage'
  const interval=s.fault==='Demand surge'?30:270
- const jobs=s.jobs.slice(0,down?0:s.fault==='Charger failure'?5:8)
+ const jobs=s.jobs.slice(0,down?0:s.fault==='Charger failure'?5:8).slice(s.pack?1:0)
  let stock=s.ready-s.queue-held,low=stock,eta=stock<=0?0:null
  // Project committed inventory after expected arrivals and scheduled completions.
  const points=jobs.filter(t=>t<=3600).map(t=>[t,1])
@@ -57,12 +57,18 @@ function overview(n){
  return n.stations.map(s=>forecast(s,held[s.i]))
 }
 function route(n,log,force=false){
+ function notify(r,status){
+  if(!r.ticket)return
+  const f=n.flow
+  f.notices=[{ticket:r.ticket,to:r.to,at:n.elapsed,status},...(f.notices||[])].slice(0,40)
+ }
  let {stations,flow:f,elapsed}=n
  if(!force&&elapsed%30&&!f.trips.some(r=>r.due<=elapsed||stations[r.to].fault||stations[r.to].hold))return
  let keep=[]
  for(let r of f.trips){
  const dest=stations[r.to]
  if(dest.fault||dest.hold){
+ notify(r,'Destination disrupted. Reservation cancelled. Choose another station.')
  stations[r.from].queue+=r.count;f.cancelled+=r.count
  log(r.from,'Route cancelled · '+r.count+' returned to dispatch queue',true)
  }else keep.push(r)
@@ -73,12 +79,14 @@ function route(n,log,force=false){
  for(let r of keep.sort((a,b)=>a.due-b.due)){
  const retained=Math.min(available[r.to],r.count)
  if(retained<r.count){
+ notify(r,'Capacity fell. Reservation released. Check other stations.')
  const delta=r.count-retained
  stations[r.from].queue+=delta;f.cancelled+=delta
  log(r.from,delta+' reservations released · receiving capacity fell',true)
  }
  available[r.to]-=retained
  if(retained&&elapsed>=r.due){
+ notify(r,'Arrived at destination. Joined the swap queue.')
  stations[r.to].queue+=retained;f.arrived+=retained
  log(r.to,retained+' redirected drivers joined queue')
  }else if(retained)f.trips.push({...r,count:retained})
@@ -127,6 +135,8 @@ function capacity(s){return s.fault==='Power outage'?0:s.fault==='Charger failur
 function status(s){return s.fault==='Network loss'?'Unknown':!capacity(s)?'Offline':s.fault||!s.ready?'Degraded':'Online'}
 function refill(s){while(s.jobs.length<8&&s.jobs.length+s.ready<20)s.jobs.push(1200+Math.floor(rand()*1200))}
 function apply(i,f){let s=stations[i];let old=s.fault;s.fault=f
+s.pack=f==='Pack not charging'?'BAT-'+String(i+1).padStart(3,'0')+'-01':null
+if(s.pack){s.packTest={id:s.pack,seconds:0,complete:false};if(!s.jobs.length&&s.ready>=20)s.ready--;refill(s)}
 if(f==='Battery shortage')s.ready=0
 if(f==='Demand surge')s.queue+=18
 log(i,f||old+' cleared in simulator',true)}
@@ -135,7 +145,11 @@ elapsed++
 for(let s of stations){
 let n=capacity(s)
 if(--s.next<=0){s.queue++;s.next=s.fault==='Demand surge'?30:150+Math.floor(rand()*240)}
-for(let j=Math.min(n,s.jobs.length)-1;j>=0;j--)if(--s.jobs[j]<=0){s.jobs.splice(j,1);s.ready++;if(s.fault!=='Network loss')log(s.i,'Battery fully charged')}
+if(s.packTest&&!s.packTest.complete&&!s.pack&&n&&s.jobs.length&&!s.hold){
+ s.packTest.seconds++
+ if(s.jobs[0]<=1)s.packTest.complete=true
+}
+for(let j=Math.min(n,s.jobs.length)-1;j>=0;j--)if(!(s.pack&&j===0)&&--s.jobs[j]<=0){s.jobs.splice(j,1);s.ready++;if(s.fault!=='Network loss')log(s.i,'Battery fully charged')}
 if(!s.hold&&n&&s.ready&&s.queue&&elapsed%30===0){s.ready--;s.queue--;total++;if(s.fault!=='Network loss')log(s.i,'Swap completed · '+s.ready+' batteries ready')}
 refill(s)
 }}
@@ -148,6 +162,7 @@ module.exports={snapshot,load,apply,reset,log,tick,capacity}
 factories["./agent"]=function(module){
 // Local nearest-example classifier over character trigrams, plus safety overrides.
 const examples={
+ 'Pack not charging':'pack not charging|battery not charging|one battery will not charge|battery charge nahi ho rahi|बैटरी चार्ज नहीं हो रही|एक बैटरी चार्ज नहीं हो रही है',
  'Power outage':'bijli chali gayi|light nahi aa rahi|power cut|station band hai|batti gul hai|supply nahi hai|बिजली चली गई|बत्ती गुल|लाइट नहीं है|बिजली नहीं आ रही|power outage|no power',
  'Network loss':'net nahi chal raha|network down|internet nahi hai|offline|signal nahi mil raha|डेटा नहीं आ रहा|नेटवर्क नहीं है|इंटरनेट बंद|कनेक्शन टूट गया|network loss|no connection',
  'Charger failure':'charger kharab hai|charger kaam nahi kar raha|charge nahi ho rahi|charging band hai|चार्जर काम नहीं कर रहे|चार्ज नहीं हो रही|चार्जिंग बंद|मशीन खराब|charger failure|not charging|charger not working',
@@ -166,11 +181,13 @@ function classify(t){
  let [first,second]=Object.keys(scores).sort((a,b)=>scores[b]-scores[a])
  let label=scores[first]>=.32&&scores[first]-scores[second]>.04?first:'Unclear'
  if(/smoke|sparks?|burning|fire\b|overheat|swollen|dhua|dhuw|aag\b|chingari|jalne ki|धुआ|धुँ|चिंगारी|आग|जलने|फूल गई/.test(x))label='Safety alert'
+ else if(/(?:battery|pack|बैटरी|पैक).{0,22}(?:not charging|won.t charge|will not charge|charge nahi|चार्ज नहीं)/.test(x)&&!/charger|चार्जर/.test(x))label='Pack not charging'
  else if(/charger.{0,30}(kaam nahi|band|kharab)|चार्जर.{0,30}(काम नहीं|बंद|खराब)/.test(x))label='Charger failure'
  let m=x.match(/(\d+|ek|do|teen|char|एक|दो|तीन|चार)\s*(?:chargers?|चार्जर)/)
  return {label,count:m?Number(({ek:1,do:2,teen:3,char:4,एक:1,दो:2,तीन:3,चार:4})[m[1]]||m[1]):null,queue:/queue|bheed|line lagi|लाइन|भीड़/.test(x)}
 }
 const advice={
+ 'Pack not charging':'Dashboard par battery ID aur charge progress dekhein. Pack ko touch ya swap na karein. Technician se review karayein.',
  'Network loss':'Dashboard ka connection status check karein. Offline readings par bharosa na karein. Refresh se naya heartbeat maangein.',
  'Power outage':'Dashboard par supply status dekhein. Electrical panel na kholein. Technician ko escalate karein.',
  'Charger failure':'Unavailable slot IDs note karein. Affected slots use na karein. Technician ko alert bhejein.',
@@ -181,6 +198,7 @@ const advice={
 }
 function inspect(s,capacity){
  if(s.fault==='Network loss')return {signal:'Network loss',facts:'Heartbeat missing · Other readings unavailable'}
+ if(s.pack)return {signal:'Pack not charging',facts:s.pack+' · C01 charge stalled · 8/8 channels online · other packs unaffected'}
  let n=capacity(s)
  return {signal:!n?'Power outage':n<8?'Charger failure':!s.ready?'Battery shortage':s.queue>=8?'Demand surge':'Normal',
  facts:'Heartbeat OK · '+n+'/8 slots online · '+s.ready+' ready · '+s.queue+' waiting'}
@@ -193,7 +211,9 @@ function install(db,sim,active,record,techs,recommendations){
  function begin(c,text){
  let old=get(c.id),intent=classify(text)
  if(old?.hazard)intent.label='Safety alert'
- let a={id:c.id,steps:old?.steps||[],intent,hazard:intent.label==='Safety alert',phase:'Inspecting'}
+ const station=sim.snapshot().stations[c.station]
+ if(station)station.reported=intent.label
+ let a={revision:(old?.revision||0)+1,id:c.id,steps:old?.steps||[],intent,hazard:intent.label==='Safety alert',phase:'Inspecting'}
  event(a,'Complaint classified',intent.label+(intent.count?' · '+intent.count+' reported slots':'')+(intent.queue?' · Queue mentioned':''))
  if(a.hazard){
  db.prepare("UPDATE incidents SET priority='Critical' WHERE id=?").run(c.id)
@@ -212,31 +232,66 @@ function install(db,sim,active,record,techs,recommendations){
  for(let c of active()){
  let a=get(c.id)
  if(!a){begin(c,c.summary);continue}
+ if(!a.revision){a.revision=1;a.phase='Inspecting'}
+ if(a.retry){
+  if(c.tech||recommendations(c).length){dispatch(a,c);a.retry=false;if(a.hazard)a.phase='Safety hold';save(a)}
+  continue
+ }
  if(a.phase==='Inspecting'){
  a.obs=inspect(sim.snapshot().stations[c.station],sim.capacity)
  event(a,'Telemetry read',a.obs.facts);a.phase='Diagnosing'
  }else if(a.phase==='Diagnosing'){
  const x=a.obs.signal,r=a.intent.label
- a.mismatch=!a.hazard&&r!=='Unclear'&&x!==r
- a.cause=a.hazard?'Safety alert':x==='Normal'?'Unclear':x
+ const countMismatch=x==='Charger failure'&&a.intent.count!=null&&a.intent.count!==8-sim.capacity(sim.snapshot().stations[c.station])
+ a.mismatch=!a.hazard&&r!=='Unclear'&&(x!==r||countMismatch)
+ a.confidence=a.hazard?null:x==='Normal'?20:a.mismatch?35:r==='Unclear'?60:90
+ a.reason=a.hazard?'Safety override. No partner checks permitted.':countMismatch?'Reported charger count differs from the dashboard.':a.mismatch?'Report suggests '+r+' but telemetry shows '+x+'.':x==='Normal'?'No current telemetry confirms '+r+'. Check the dashboard with the partner.':r==='Unclear'?'Telemetry alone suggests '+x+'.':'Report and dashboard agree on '+x+'.'
+ a.question=a.hazard||c.tech?null:'Can you read the station status on the dashboard?'
+ a.round=1
+ event(a,'Diagnosis evidence',a.reason)
+ a.cause=a.hazard?'Safety alert':x==='Normal'&&r==='Pack not charging'?r:x==='Normal'?'Unclear':x
  a.advice=advice[a.cause]
  a.phase=a.hazard?'Safety hold':a.mismatch||a.cause==='Unclear'?'Needs clarification':'Guided checks'
  event(a,'Evidence comparison',a.mismatch?'Report differs from telemetry · confirm symptom':a.cause)
  event(a,'Guidance',a.advice)
- if(a.hazard&&!c.tech){dispatch(a,c);a.phase='Safety hold'}
+ if(a.hazard&&!c.tech){dispatch(a,c);a.retry=!c.tech;a.phase='Safety hold'}
  }else continue
  save(a)
  }}
  function action(c,op,value){
  let a=get(c.id)
  if(!a)throw Error('Wait for intake')
+ if(op==='answer'){
+  if(a.hazard||!a.question||c.tech||!['Open','Reopened'].includes(c.stage)||value?.round!==a.round||value?.revision!==a.revision||typeof value.yes!=='boolean')throw Error('Check has changed. Refresh this case.')
+  const msg=a.question+' '+(value.yes?'Yes':'No')
+  event(a,'Partner check',msg);record(c,c.stage,msg)
+  if(a.round===1&&value.yes){
+   const signal=inspect(sim.snapshot().stations[c.station],sim.capacity)
+   a.question=({
+    'Pack not charging':'Does the dashboard still show '+signal.facts.split(' · ')[0]+' stalled on C01?',
+    'Charger failure':'Does the dashboard still show unavailable charger channels?',
+    'Power outage':'Does the dashboard still show missing power?',
+    'Network loss':'Is the heartbeat still missing?',
+    'Battery shortage':'Is ready stock still zero?',
+    'Demand surge':'Is the queue still above normal?'
+   })[signal.signal]||'Is the reported issue still present?'
+   a.round=2;a.phase='Partner check'
+  }else{
+   const s=sim.snapshot().stations[c.station]
+   const why=a.round===1?'Status unavailable':value.yes?'Fault persists':s.fault?'Alarm still active':'Independent verification required'
+   a.question=null
+   event(a,'Automatic escalation',why)
+   dispatch(a,c);a.retry=!c.tech
+  }
+  return save(a)
+ }
  if(op==='clarify'){
  if(!examples[value]||!Object.hasOwn(examples,value))throw Error('Unknown symptom')
  record(c,c.stage,'Symptom confirmed · '+value)
  return begin(c,value)
  }
  if(op==='refresh'){
- event(a,'Recheck requested','Reading simulator again');a.phase='Inspecting';a.obs=null;a.cause=null;a.mismatch=false
+ a.revision=(a.revision||0)+1;a.question=null;a.confidence=null;a.reason=null;a.retry=false;event(a,'Recheck requested','Reading simulator again');a.phase='Inspecting';a.obs=null;a.cause=null;a.mismatch=false
  }else if(op==='escalate'){const phase=a.phase;dispatch(a,c);if(['Inspecting','Diagnosing'].includes(phase))a.phase=phase}
  else if(op==='release'){
  if(!a.hazard||c.stage!=='Repairing'||!value?.trim()||value.length>500)throw Error('Start repair and enter simulation review notes.')
@@ -290,6 +345,7 @@ if(require.main===module){const m=require('./model');m.reset();console.log(JSON.
 }
 const sim=require('./model'),planner=require('./planner'),compare=require('./compare')
 const predict=(function predict(s,c,{issues,stages,words,a,b}){
+ if(!s.hold&&s.pack)return s.pack+' stopped charging on C01. Battery specialist review required. Case status '+c.stage+'.'
  const issue=issues.indexOf(s.hold?'Safety hold':s.fault||'No active equipment alarm')
  const stage=stages.indexOf(c.stage)
  if(issue<0||stage<0)return 'Review the current incident record.'
@@ -368,6 +424,8 @@ const db={exec:q=>raw.run(q),prepare(q){
 }}
 db.exec(`
 
+CREATE TABLE IF NOT EXISTS recovery(incident INTEGER PRIMARY KEY,baseline TEXT,downSince INTEGER,downtime INTEGER DEFAULT 0,ended INTEGER);
+CREATE TABLE IF NOT EXISTS attempts(id INTEGER PRIMARY KEY,incident INTEGER,at INTEGER,tech TEXT,note TEXT,photo TEXT,outcome TEXT,snapshot TEXT);
 CREATE TABLE IF NOT EXISTS network(id INTEGER PRIMARY KEY,state TEXT);
 CREATE TABLE IF NOT EXISTS incidents(id INTEGER PRIMARY KEY,station INTEGER,summary TEXT,priority TEXT,stage TEXT,tech TEXT,started INTEGER,details TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS active ON incidents(station) WHERE stage NOT IN ('Closed','Archived');
@@ -378,7 +436,75 @@ const techs=['Priya','Aman','Kabir','Neha','Dev','Zoya','Ali','Meera']
 const plan=require('./planner')
 function recommendations(c){return plan.rank(sim.snapshot(),c,active(),techs)}
 const agent=require("./agent").install(db,sim,active,record,techs,recommendations)
+function reading(i){
+ const n=sim.snapshot(),s=n.stations[i],lost=s.fault==='Network loss'
+ return {at:n.elapsed,alarm:s.hold?'Safety hold':s.fault||'None',channels:lost?null:sim.capacity(s),ready:lost?null:s.ready,pack:s.pack||null,charge:lost?null:s.packTest?(s.packTest.complete?'Charged':s.packTest.seconds+' s progress'):null,power:lost?'Unknown':s.fault==='Power outage'?'Off':'On',heartbeat:lost?'Missing':'Live'}
+}
+function track(c,end=false){
+ const now=reading(c.station)
+ const row=sql('SELECT * FROM recovery WHERE incident=?').get(c.id)
+ const down=now.power==='Off'||now.alarm==='Safety hold'||now.ready===0
+ if(!row){
+  sql('INSERT INTO recovery(incident,baseline,downSince) VALUES(?,?,?)').run(c.id,JSON.stringify(now),down?now.at:null)
+  return
+ }
+ const prior=row.downSince
+ if(!end&&down===(prior!=null))return
+ sql('UPDATE recovery SET downtime=?,downSince=?,ended=? WHERE incident=?').run(row.downtime+(prior==null?0:now.at-prior),down&&!end?now.at:null,end?now.at:null,c.id)
+}
+function metrics(){
+ const n=sim.snapshot(),rows=sql('SELECT r.*,i.stage FROM recovery r JOIN incidents i ON i.id=r.incident').all()
+ let downtime=0,total=0,closed=0
+ for(const r of rows){
+  r.before=JSON.parse(r.baseline);delete r.baseline
+  r.age=(r.ended??n.elapsed)-r.before.at
+  if(r.downSince!=null)r.downtime+=n.elapsed-r.downSince
+  downtime+=r.downtime
+  if(r.stage==='Closed'){closed++;total+=r.age}
+ }
+ const attempts=sql('SELECT * FROM attempts ORDER BY id DESC').all()
+ for(const a of attempts){a.after=a.snapshot?JSON.parse(a.snapshot):null;delete a.snapshot}
+ return {rows,attempts,downtime,closed,mttr:closed?Math.round(total/closed):null,failed:attempts.filter(a=>a.outcome==='Reopened').length}
+}
+function tour(){
+ // Exercise the live engine in a savepoint. Restore both memory and SQLite on every exit.
+ const old=structuredClone(sim.snapshot()),frames=[]
+ db.exec('SAVEPOINT guided')
+ try{
+  reset();syncHolds()
+  const i=13,id=active().find(c=>c.station===i).id
+  const run=(op,fields={})=>{act({i,id,op,...fields});syncHolds()}
+  const phase=()=>active().find(c=>c.id===id)
+  const frame=(title,detail)=>frames.push({title,detail,reading:reading(i)})
+  run('report',{note:'तीन चार्जर काम नहीं कर रहे हैं'})
+  agent.step();agent.step()
+  const a=agent.get(id)
+  frame('Hindi report · BS-014',a.cause+' · '+a.obs.facts)
+  for(const yes of [true,true]){
+   const q=agent.get(id)
+   run('answer',{value:{yes,round:q.round,revision:q.revision}})
+   frame(q.question,'Partner answered Yes. '+(phase().tech?'Auto-assigned '+phase().tech+'.':a.reason))
+  }
+  run('inject',{i:2,value:'Demand surge'})
+  run('route')
+  frame('Protect nearby stations',sim.snapshot().flow.sent+' simulated drivers redirected to stations with available capacity.')
+  run('start');run('reportFix',{note:'Premature repair claim'})
+  advance()
+  check(phase()?.stage==='Reopened','Demo expected a failed probe')
+  frame('First attempt · Reopened','Alarm remains active. Only five of eight channels work.')
+  run('start');run('clear');run('reportFix',{note:'Alarm cleared'})
+  advance();advance();advance()
+  check(sql('SELECT stage FROM incidents WHERE id=?').get(id).stage==='Closed','Demo verification incomplete')
+  frame('Verified · Closed','All checks passed for 30 simulated seconds. The repair is now verified.')
+  return frames
+ }finally{db.exec('ROLLBACK TO guided; RELEASE guided');sim.load(old)}
+}
+
 function record(c,stage,note){
+ if(['Reopened','Closed','Archived'].includes(stage)){
+  sql("UPDATE attempts SET outcome=?,snapshot=? WHERE incident=? AND outcome='Verifying'").run(stage,JSON.stringify(reading(c.station)),c.id)
+ }
+ if(['Closed','Archived'].includes(stage)){track(c,true);sim.snapshot().stations[c.station].reported=null;sim.snapshot().stations[c.station].packTest=null}
  sql('UPDATE incidents SET stage=?,tech=?,started=?,details=? WHERE id=?').run(stage,c.tech,c.started,c.details,c.id)
  sql('INSERT INTO history(incident,stamp,seconds,stage,note) VALUES(?,?,?,?,?)').run(c.id,new Date().toISOString(),sim.snapshot().elapsed,stage,note)
  sim.log(c.station,'INC-'+c.id+' · '+stage,true)
@@ -386,7 +512,9 @@ function record(c,stage,note){
 function open(i,msg,priority){
  let id=sql("INSERT INTO incidents(station,summary,priority,stage) VALUES(?,?,?,'Open')").run(i,msg,priority).lastInsertRowid
  record({id,station:i,tech:null,started:null,details:null},'Open',msg)
- agent.begin({id},msg)
+ agent.begin({id,station:i},msg)
+ if(agent.get(id).hazard)sim.snapshot().stations[i].hold=true
+ track({id,station:i})
 }
 function reset(){
  for(let c of active())record(c,'Archived','Simulator reset before resolution')
@@ -429,7 +557,7 @@ function act(b){
  check(Number.isInteger(i)&&n.stations[i])
  let s=n.stations[i],c=active().find(c=>c.station===i)
  if(op==='inject'){
-  check(!s.fault&&['Power outage','Network loss','Charger failure','Demand surge','Battery shortage'].includes(b.value))
+  check(!s.fault&&['Power outage','Network loss','Charger failure','Demand surge','Battery shortage','Pack not charging'].includes(b.value))
   sim.apply(i,b.value)
   plan.route(n,sim.log,n.flow.auto)
   if(!c)return open(i,b.value,b.value==='Power outage'?'Critical':'High')
@@ -442,7 +570,7 @@ function act(b){
   return open(i,note(b),b.priority)
  }
  check(c&&c.id===b.id)
- if(['refresh','clarify','escalate','release'].includes(op))return agent.action(c,op,b.value)
+ if(['answer','refresh','clarify','escalate','release'].includes(op))return agent.action(c,op,b.value)
  if(op==='clear'){
   check(s.fault)
   sim.apply(i,'')
@@ -461,6 +589,13 @@ function act(b){
  }
  check(op==='reportFix'&&c.stage==='Repairing')
  check(!agent.get(c.id)?.hazard,'Safety hold active. Complete simulated safety review first.')
+ const photo=b.photo??null
+ if(photo!==null){
+  check(typeof photo==='string'&&photo.length<=64000&&/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]+={0,2}$/.test(photo),'Select a valid compressed JPEG.')
+  check(sql('SELECT count(*) AS num FROM attempts WHERE photo IS NOT NULL').get().num<16,'Photo limit reached. Submit notes without a photo.')
+ }
+ sql("INSERT INTO attempts(incident,at,tech,note,photo,outcome) VALUES(?,?,?,?,?,'Verifying')").run(c.id,n.elapsed,c.tech,note(b),photo)
+ if(s.packTest)s.packTest.start=s.packTest.seconds
  c.started=n.elapsed;c.details=null
  record(c,'Verifying',c.tech+' reported repair · '+note(b))
 }
@@ -468,19 +603,27 @@ function syncHolds(){
  const n=sim.snapshot()
  for(let s of n.stations)s.hold=false
  for(let c of active())if(agent.get(c.id)?.hazard)n.stations[c.station].hold=true
+ for(const c of active())track(c)
  if(n.flow.trips.some(r=>n.stations[r.to].hold))plan.route(n,sim.log,n.flow.auto)
 }
 function advance(){
- let pending=active().filter(c=>c.stage==='Verifying')
+ const monitored=active()
+ let pending=monitored.filter(c=>c.stage==='Verifying')
  for(let j=0;j<sim.snapshot().speed;j++){
+  const watch=monitored.filter(x=>!x.finished)
+  const available=watch.map(c=>sim.snapshot().stations[c.station].ready>0)
   sim.tick()
+  watch.forEach((c,j)=>{if(available[j]!== (sim.snapshot().stations[c.station].ready>0))track(c)})
   plan.route(sim.snapshot(),sim.log)
   for(let c of pending){
    if(c.done)continue
    let n=sim.snapshot(),s=n.stations[c.station],age=n.elapsed-c.started
    // A fresh simulator tick drives the independent functional probe.
-   let tests={'Fresh telemetry':s.fault!=='Network loss','Power available':s.fault!=='Power outage','8 charger channels':sim.capacity(s)===8,'No active alarm':!s.fault,'Swap inventory available':s.ready>0,'30 s stable':age>=30}
+   let tests={'Fresh telemetry':s.fault!=='Network loss','Power available':s.fault!=='Power outage','8 charger channels':sim.capacity(s)===8,'No active alarm':!s.fault,'Swap inventory available':s.ready>0}
+   if(s.packTest)tests['C01 charging progress']=s.packTest.complete||s.packTest.seconds-(s.packTest.start||0)>=age
+   tests['30 s stable']=age>=30
    if(Object.values(tests).slice(0,-1).every(Boolean)&&age<30)continue
+   if(Object.values(tests).every(Boolean))monitored.find(m=>m.id===c.id).finished=true
    c.done=true;c.details=JSON.stringify(tests)
    record(c,Object.values(tests).every(Boolean)?'Closed':'Reopened',Object.entries(tests).map(([k,v])=>k+' '+(v?'PASS':'FAIL')).join(' · '))
   }
@@ -490,7 +633,7 @@ setInterval(()=>{transact(()=>{syncHolds();agent.step();if(!sim.snapshot().pause
 function state(){
  let {seed,...network}=sim.snapshot()
  const cases=active()
- return {...network,forecast:plan.overview(network),dispatchPlan:plan.dispatch(network,cases,techs),eligible:Object.fromEntries(cases.map(c=>[c.id,recommendations(c)])),agents:active().map(c=>agent.get(c.id)).filter(Boolean),techs,incidents:sql('SELECT * FROM incidents ORDER BY id DESC').all(),history:sql('SELECT * FROM history ORDER BY id DESC').all()}
+ return {...network,recovery:metrics(),forecast:plan.overview(network),dispatchPlan:plan.dispatch(network,cases,techs),eligible:Object.fromEntries(cases.map(c=>[c.id,recommendations(c)])),agents:active().map(c=>agent.get(c.id)).filter(Boolean),techs,incidents:sql('SELECT * FROM incidents ORDER BY id DESC').all(),history:sql('SELECT * FROM history ORDER BY id DESC').all()}
 }
 
 let busy=false
@@ -501,6 +644,7 @@ return async(url,opts={})=>{
  if(opts.method==='POST'){transact(()=>{act(b);syncHolds()});persist()}
  return json(state())
  }
+ if(url==='/tour')return json({frames:tour()})
  if(url==='/benchmark.json')return json([
   {
     "mode": "Wait",
@@ -551,7 +695,7 @@ return async(url,opts={})=>{
  const c=cases.find(x=>x.station===b.i)
  if(!c)throw Error('No active case')
  const facts='Station BS-'+String(s.i+1).padStart(3,'0')+'. '+(s.fault||'No current equipment alarm')+'. '+(s.fault==='Network loss'?'Telemetry unavailable.':require('./model').capacity(s)+' of 8 chargers available. '+s.ready+' batteries ready.')+' Incident status '+c.stage+'.'
- text='Local AI draft · '+predict(s,c,compact)+'\n\nSimulator readings · '+facts
+ text=(s.pack?'Pack status · ':'Local AI draft · ')+predict(s,c,compact)+'\n\nSimulator readings · '+facts
 
  }
  return res.end(JSON.stringify({text}))
