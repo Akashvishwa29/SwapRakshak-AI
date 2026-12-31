@@ -1,6 +1,6 @@
 # SwapRakshak AI
 
-[Launch judge demo](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/) · [Demo script](DEMO.md) · [Strategy comparison](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/lab.html)
+[Launch judge demo](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/) · [Six-slide pitch](presentation/README.md) · [Demo script](DEMO.md) · [Strategy comparison](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/lab.html)
 
 HackSmart 2.0, problem 3 — Station Back in Service. Report an outage in Hindi, route drivers to available batteries, assign a technician and test whether a false repair gets rejected.
 

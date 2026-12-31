@@ -5,7 +5,7 @@
 <body><main aria-label="Presentation"></main><nav><button id="prev" aria-label="Previous slide">←</button><output aria-live="polite"></output><button id="next" aria-label="Next slide">→</button><button id="play">Play</button><button id="full">Fullscreen</button><a href="../" target="_blank" rel="noopener">Demo</a><a href="https://github.com/Akashvishwa29/SwapRakshak-AI" target="_blank" rel="noopener">GitHub</a></nav><progress max="6"></progress>
 <script>
 const el=q=>document.querySelector(q),stage=el('main'),parts=[[0,0,100,100]],titles=['SwapRakshak AI','Hindi complaint and diagnosis','Dispatch and AI handover','Repair verification','Driver reservation','24 drivers served versus 18']
-const rows=[ [0,100],[0,19,43,100],[0,18,38,80,100],[0,28,82,100],[0,19,100],[0,29,55,66,83,100] ]
+const rows=[ [0,100],[0,17,42,100],[0,19,82,100],[0,29,100],[0,19,100],[0,29,55,66,83,100] ]
 let i=Math.min(5,Math.max(0,(parseInt(location.hash.slice(1))||1)-1)),timer,start
 const src=j=>'slide-'+(j+1)+'.png'
 function show(j){
