@@ -9,8 +9,8 @@ async function loadHindi(){
  let count=0
  const parts=await Promise.all(['aa','ab','ac','ad','ae','af'].map(async suffix=>{
   const url='https://raw.githubusercontent.com/Akashvishwa29/SwapRakshak-AI/eea9dbba5ed1d5cc41d1042713396f6754e862f7/voice-pack/hindi-'+suffix
-  const saved=await cache?.match(url)
-  const response=saved||await fetch(url,{signal:AbortSignal.timeout(90000)})
+  const saved=await cache?.match(url).catch(()=>null)
+  const response=saved||await fetch(url,{signal:AbortSignal.timeout?.(90000)})
   const data=await response.blob()
   if(!response.ok||data.size!==(suffix==='af'?2513860:8388608))throw Error('Incomplete pack')
   if(!saved)await cache?.put(url,new Response(data)).catch(()=>{})
