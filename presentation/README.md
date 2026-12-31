@@ -1,17 +1,13 @@
-[Open live demo](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/) · [View source code](https://github.com/Akashvishwa29/SwapRakshak-AI)
+[Play the animated presentation](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/pitch/index.html) · [Open the demo](https://swaprakshak-hacksmart-29.dancingbrine16.chatgpt.site/)
 
-![SwapRakshak AI](slide-1.png)
+![SwapRakshak AI](../docs/pitch/slide-1.png)
 
-![Connaught Place station fault](slide-2.png)
+![Hindi report and telemetry](../docs/pitch/slide-2.png)
 
-![Hindi complaint and diagnosis](slide-3.png)
+![Technician assignment and handover](../docs/pitch/slide-3.png)
 
-![Technician dispatch](slide-4.png)
+![Failed and verified repairs](../docs/pitch/slide-4.png)
 
-![Recovery verification](slide-5.png)
+![Driver reservations](../docs/pitch/slide-5.png)
 
-![Driver reservations](slide-6.png)
-
-![24-driver simulation](slide-7.png)
-
-![Try the demo](slide-8.png)
+![Simulation of 24 drivers](../docs/pitch/slide-6.png)
